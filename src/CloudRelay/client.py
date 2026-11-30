@@ -6,6 +6,7 @@ import json
 import logging
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Callable, Mapping
 from urllib.parse import quote
 
@@ -99,6 +100,7 @@ class SchemaAPIClient:
     def call(
         self,
         payload: Mapping[str, Any],
+        file: str | Path | None = None,
         should_cancel: Callable[[], bool] | None = None,
         on_status: Callable[[Any], None] | None = None,
     ) -> dict[str, Any]:
@@ -107,7 +109,7 @@ class SchemaAPIClient:
         Convenience wrapper around submit(), status(), and result(). Use those three directly
         when the polling loop belongs to the caller.
         """
-        job = self.submit(payload)
+        job = self.submit(payload, file)
         spec = self._spec
         if spec.execution.mode == "sync":
             return self._result(None, spec.validate_response(job.submitted))
@@ -148,12 +150,31 @@ class SchemaAPIClient:
 
         return self.result(job, status)
 
-    def submit(self, payload: Mapping[str, Any]) -> Job:
-        """Send one request and return the job handle. No polling, no waiting."""
+    def submit(self, payload: Mapping[str, Any], file: str | Path | None = None) -> Job:
+        """Send one request and return the job handle. No polling, no waiting.
+
+        file is the local path for a multipart endpoint. It is rejected for JSON endpoints.
+        """
         spec = self._spec
+        file_path: Path | None = None
+        if spec.request_encoding == "multipart":
+            if file is None:
+                raise ConfigurationError(f"{spec.name}: pass file= for a multipart endpoint")
+            file_path = Path(file)
+            if not file_path.is_file():
+                raise ConfigurationError(f"{spec.name}: file not found: {file_path}")
+        elif file is not None:
+            raise ConfigurationError(f"{spec.name}: file= is only valid for multipart endpoints")
+
         body = spec.validate_request(payload)
         submitted = self._json(
-            self._send(spec.method, spec.url, headers=self._auth_headers(), body=body)
+            self._send(
+                spec.method,
+                spec.url,
+                headers=self._auth_headers(),
+                body=body,
+                file_path=file_path,
+            )
         )
         return self._job(submitted)
 
@@ -272,6 +293,7 @@ class SchemaAPIClient:
         headers: Mapping[str, str],
         body: Any = None,
         request_id: str | None = None,
+        file_path: Path | None = None,
     ) -> httpx.Response:
         retrying = Retrying(
             retry=retry_if_exception(_retryable),
@@ -280,7 +302,16 @@ class SchemaAPIClient:
             reraise=True,
         )
         try:
-            return retrying(self._attempt, method, url, headers, body, request_id)
+            return retrying(
+                self._attempt,
+                method,
+                url,
+                headers,
+                body,
+                request_id,
+                file_path,
+                self._spec.file_field,
+            )
         except _RetryableStatus as error:
             response = error.response
             raise APIError(
@@ -302,9 +333,22 @@ class SchemaAPIClient:
         headers: Mapping[str, str],
         body: Any,
         request_id: str | None,
+        file_path: Path | None,
+        file_field: str,
     ) -> httpx.Response:
         logger.debug("%s %s", method, url)
-        response = self._http.request(method, url, headers=dict(headers), json=body)
+        if file_path is None:
+            response = self._http.request(method, url, headers=dict(headers), json=body)
+        else:
+            # Reopen per attempt so a retry sends the whole file again.
+            with file_path.open("rb") as handle:
+                response = self._http.request(
+                    method,
+                    url,
+                    headers=dict(headers),
+                    data=body,
+                    files={file_field: (file_path.name, handle)},
+                )
         if response.status_code in RETRYABLE_STATUS:
             raise _RetryableStatus(response)
         if response.status_code >= 400:

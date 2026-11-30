@@ -5,7 +5,7 @@ Everything importable from the package:
 ```python
 from CloudRelay import (
     SchemaAPIClient, EndpointSpec, Job, JobStatus,
-    load_endpoint, load_endpoints, upload_file,
+    load_endpoint, load_endpoints,
     APIError, CloudRelayError, ConfigurationError, ExtractionError,
     PollingCancelled, QueueTimeout, ResponseValidationError, SchemaValidationError, SpecError,
 )
@@ -30,11 +30,13 @@ Executes exactly one endpoint. Use it as a context manager; the HTTP connection 
 
 | Method | Returns | HTTP calls |
 | --- | --- | --- |
-| `call(payload, should_cancel=None, on_status=None)` | result dict | Submit, then poll until a terminal state. Blocks. |
-| `submit(payload)` | `Job` | One POST. No waiting. |
+| `call(payload, file=None, should_cancel=None, on_status=None)` | result dict | Submit, then poll until a terminal state. Blocks. |
+| `submit(payload, file=None)` | `Job` | One POST. No waiting. |
 | `status(job)` | `JobStatus` | One GET. |
 | `result(job, status=None)` | result dict | Final GET, or the terminal status payload. |
 | `close()` | `None` | Closes the pool the client created. |
+
+`file` is a local path for a multipart endpoint and is rejected for JSON endpoints.
 
 The result dict has four keys:
 
@@ -95,6 +97,8 @@ EndpointSpec.from_dict(data, source="<dict>")
 | `outputs` | List of `{name, type, path}`. |
 | `request_schema` | JSON Schema for the request body. |
 | `response_schema` | JSON Schema for the final payload, or `None`. |
+| `request_encoding` | `json` or `multipart`. Multipart endpoints send the payload as form fields plus one file. |
+| `file_field` | Form field name for the file, default `file`. |
 | `request_validator` | Compiled `Draft202012Validator`. |
 | `response_validator` | Compiled validator, or `None`. |
 
@@ -140,18 +144,26 @@ load_endpoints(path) -> dict[str, EndpointSpec]
 `load_endpoint` reads one JSON file. `load_endpoints` reads a file or every `*.json` under a folder,
 recursively, and returns them keyed by `name`. A duplicate name or an invalid schema raises `SpecError`.
 
-## upload_file
+## Multipart uploads
 
-```python
-upload_file(url, path, api_key=None, *, field="file", fields=None, headers=None,
-            content_type=None, url_path=None, timeout=120.0, http=None)
+An upload endpoint is a normal spec with `"request_encoding": "multipart"` and `"mode": "sync"`. The
+payload is validated against `request_schema` and sent as text form fields. The `file` argument to
+`call()` or `submit()` is opened and sent as the file part, with the MIME type guessed from the
+filename. `file_field` names the form field, default `file`.
+
+```json
+{
+  "name": "example_upload",
+  "base_url": "https://uploads.example.com",
+  "path": "/files",
+  "auth": { "header": "Authorization", "prefix": "Bearer " },
+  "execution": { "mode": "sync" },
+  "request_encoding": "multipart",
+  "file_field": "file",
+  "outputs": [{ "name": "url", "type": "url", "path": "data.url" }],
+  "request_schema": { "type": "object", "required": ["kind"], "properties": { "kind": { "type": "string" } } }
+}
 ```
-
-Posts `path` as `multipart/form-data` and returns the parsed JSON response. `api_key` adds an
-`Authorization: Bearer` header, `headers` adds or overrides other headers, `field` names the file part,
-and `fields` adds text parts. The MIME type is guessed from the filename unless `content_type` is set.
-`url_path` returns a single value from the response instead of the whole body. Raises `APIError` for an
-unreadable file, a non-2xx status, or a non-JSON body.
 
 ## Exceptions
 

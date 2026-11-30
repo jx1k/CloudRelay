@@ -2,9 +2,32 @@ from pathlib import Path
 
 import httpx
 import pytest
+from tenacity import wait_none
 
-from CloudRelay import upload_file
-from CloudRelay.exceptions import APIError
+from CloudRelay import SchemaAPIClient
+from CloudRelay.exceptions import ConfigurationError, SpecError
+from CloudRelay.spec import EndpointSpec
+
+UPLOAD = {
+    "name": "upload_demo",
+    "base_url": "https://uploads.test",
+    "path": "/files",
+    "method": "POST",
+    "auth": {"header": "Authorization", "prefix": "Bearer "},
+    "execution": {"mode": "sync"},
+    "request_encoding": "multipart",
+    "file_field": "file",
+    "outputs": [{"name": "url", "type": "url", "path": "data.downloadUrl"}],
+    "request_schema": {
+        "type": "object",
+        "required": ["uploadPath"],
+        "properties": {
+            "uploadPath": {"type": "string", "minLength": 1},
+            "fileName": {"type": "string", "minLength": 1},
+        },
+    },
+    "response_schema": {"type": "object", "required": ["data"]},
+}
 
 
 @pytest.fixture
@@ -17,87 +40,67 @@ def sample_file():
         path.unlink(missing_ok=True)
 
 
-def test_upload_posts_multipart_and_returns_body(sample_file):
+def make_client(handler, spec):
+    http = httpx.Client(transport=httpx.MockTransport(handler))
+    return SchemaAPIClient(spec, "secret", http=http, retry_wait=wait_none())
+
+
+def test_multipart_call_sends_file_and_text_fields(sample_file):
     seen = {}
 
     def handler(request):
-        seen["method"] = request.method
         seen["auth"] = request.headers.get("authorization")
         seen["type"] = request.headers.get("content-type", "")
         seen["body"] = request.read()
         return httpx.Response(200, json={"data": {"downloadUrl": "https://cdn.test/f.bin"}})
 
-    http = httpx.Client(transport=httpx.MockTransport(handler))
-    body = upload_file(
-        "https://uploads.test/files",
-        sample_file,
-        "secret",
-        fields={"uploadPath": "images"},
-        http=http,
-    )
+    with make_client(handler, EndpointSpec.from_dict(UPLOAD)) as client:
+        result = client.call({"uploadPath": "images", "fileName": "x.bin"}, file=sample_file)
 
-    assert seen["method"] == "POST"
     assert seen["auth"] == "Bearer secret"
     assert seen["type"].startswith("multipart/form-data; boundary=")
     assert b'name="file"; filename="upload-test-sample.bin"' in seen["body"]
     assert b'name="uploadPath"' in seen["body"]
     assert b"images" in seen["body"]
-    assert body["data"]["downloadUrl"] == "https://cdn.test/f.bin"
+    assert result["outputs"]["url"] == ["https://cdn.test/f.bin"]
 
 
-def test_upload_field_name_and_content_type_are_configurable(sample_file):
+def test_file_field_name_is_configurable(sample_file):
     seen = {}
 
     def handler(request):
         seen["body"] = request.read()
-        return httpx.Response(200, json={"ok": True})
-
-    http = httpx.Client(transport=httpx.MockTransport(handler))
-    upload_file(
-        "https://uploads.test/files",
-        sample_file,
-        "secret",
-        field="media",
-        content_type="image/png",
-        http=http,
-    )
-
-    assert b'name="media"' in seen["body"]
-    assert b"Content-Type: image/png" in seen["body"]
-
-
-def test_upload_url_path_returns_one_value(sample_file):
-    def handler(request):
         return httpx.Response(200, json={"data": {"downloadUrl": "https://cdn.test/f.bin"}})
 
-    http = httpx.Client(transport=httpx.MockTransport(handler))
-    url = upload_file(
-        "https://uploads.test/files",
-        sample_file,
-        "secret",
-        url_path="data.downloadUrl",
-        http=http,
-    )
+    spec = EndpointSpec.from_dict({**UPLOAD, "file_field": "media"})
+    with make_client(handler, spec) as client:
+        client.call({"uploadPath": "images"}, file=sample_file)
 
-    assert url == "https://cdn.test/f.bin"
+    assert b'name="media"' in seen["body"]
 
 
-def test_upload_reports_missing_url_path(sample_file):
+def test_multipart_spec_requires_a_file(sample_file):
     def handler(request):
-        return httpx.Response(200, json={"data": {}})
+        raise AssertionError("no request should be sent")
 
-    http = httpx.Client(transport=httpx.MockTransport(handler))
-    with pytest.raises(APIError, match="no value"):
-        upload_file("https://uploads.test/files", sample_file, "secret", url_path="data.url", http=http)
+    with make_client(handler, EndpointSpec.from_dict(UPLOAD)) as client:
+        with pytest.raises(ConfigurationError, match="file="):
+            client.call({"uploadPath": "images"})
+
+    assert sample_file.exists()
 
 
-def test_upload_raises_on_http_error(sample_file):
+def test_file_is_rejected_for_json_endpoints(sample_file):
+    spec = EndpointSpec.from_dict({**UPLOAD, "request_encoding": "json"})
+
     def handler(request):
-        return httpx.Response(500, text="broken")
+        raise AssertionError("no request should be sent")
 
-    http = httpx.Client(transport=httpx.MockTransport(handler))
-    with pytest.raises(APIError) as info:
-        upload_file("https://uploads.test/files", sample_file, "secret", http=http)
+    with make_client(handler, spec) as client:
+        with pytest.raises(ConfigurationError, match="multipart"):
+            client.call({"uploadPath": "images"}, file=sample_file)
 
-    assert info.value.status == 500
-    assert "broken" in info.value.body
+
+def test_multipart_requires_sync_execution():
+    with pytest.raises(SpecError, match="multipart"):
+        EndpointSpec.from_dict({**UPLOAD, "execution": {"mode": "queue"}})

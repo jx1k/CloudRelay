@@ -100,6 +100,8 @@ class EndpointSpec:
     outputs: list[dict[str, str]]
     request_schema: dict[str, Any]
     response_schema: dict[str, Any] | None
+    request_encoding: str = "json"
+    file_field: str = "file"
     request_validator: Draft202012Validator | None = field(default=None, repr=False, compare=False)
     response_validator: Draft202012Validator | None = field(default=None, repr=False, compare=False)
 
@@ -111,6 +113,19 @@ class EndpointSpec:
     def from_dict(cls, data: Mapping[str, Any], source: str = "<dict>") -> "EndpointSpec":
         request_schema = data.get("request_schema") or {"type": "object"}
         response_schema = data.get("response_schema")
+        request_encoding = str(data.get("request_encoding", "json")).lower()
+        if request_encoding not in {"json", "multipart"}:
+            raise SpecError(
+                f"{source}: request_encoding must be 'json' or 'multipart', "
+                f"got {data.get('request_encoding')!r}"
+            )
+        file_field = str(data.get("file_field", "file"))
+        execution = ExecutionSpec.from_dict(data.get("execution") or {"mode": "sync"}, source)
+        if request_encoding == "multipart":
+            if not file_field:
+                raise SpecError(f"{source}: multipart requests need a non-empty file_field")
+            if execution.mode != "sync":
+                raise SpecError(f"{source}: multipart requests require execution.mode 'sync'")
         return cls(
             name=str(_required(data, "name", source)),
             provider=str(data.get("provider", "")),
@@ -118,10 +133,12 @@ class EndpointSpec:
             path=str(_required(data, "path", source)),
             method=str(data.get("method", "POST")).upper(),
             auth=_auth_spec(data.get("auth"), source),
-            execution=ExecutionSpec.from_dict(data.get("execution") or {"mode": "sync"}, source),
+            execution=execution,
             outputs=_output_specs(data.get("outputs"), source),
             request_schema=request_schema,
             response_schema=response_schema,
+            request_encoding=request_encoding,
+            file_field=file_field,
             request_validator=_compile(request_schema, source, "request_schema"),
             response_validator=(
                 _compile(response_schema, source, "response_schema") if response_schema else None

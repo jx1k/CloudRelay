@@ -79,6 +79,19 @@ The loop: POST, read the id and URLs, GET the status, compare the state exactly,
 then take the terminal status payload or GET the result URL, validate, extract. A `null` state raises
 `APIError`. Every polling error carries `request_id`.
 
+## Multipart uploads
+
+An endpoint that takes a file instead of JSON adds two keys:
+
+```json
+"request_encoding": "multipart",
+"file_field": "file"
+```
+
+`request_schema` then describes the text form fields, not the file. The caller passes the local path as
+`call(payload, file=...)`, and the MIME type is guessed from the filename. Multipart endpoints must use
+`"mode": "sync"`. Without a file argument the client raises `ConfigurationError` before any request.
+
 ## outputs
 
 ```json

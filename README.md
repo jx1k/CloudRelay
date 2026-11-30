@@ -144,28 +144,27 @@ The client never downloads media. `outputs` holds URLs; fetching the bytes is up
 
 ## Uploading local files
 
-Generation endpoints take URLs and asset ids, not file bytes. `upload_file` sends a local file to a
-multipart upload endpoint and returns the JSON body, or one value from it:
+Uploads are endpoint specs too. An upload spec sets `"request_encoding": "multipart"` and names the
+file form field. Pass the text fields as the payload and the local path as `file`:
 
 ```python
-from pathlib import Path
+import os
 
-from CloudRelay import upload_file
+from CloudRelay import SchemaAPIClient, load_endpoint
 
-url = upload_file(
-    "https://uploads.example.com/files",
-    Path("fox.png"),
-    api_key="...",
-    fields={"kind": "image"},
-    url_path="data.url",
-)
+key = os.environ["EXAMPLE_API_KEY"]
 
-client.call({"input": {"prompt": "a red fox", "image_url": url}})
+with SchemaAPIClient(load_endpoint("endpoints/kie_file_upload.json"), key) as uploader:
+    result = uploader.call({"uploadPath": "images", "fileName": "fox.png"}, file="fox.png")
+url = result["outputs"]["url"][0]
+
+with SchemaAPIClient(load_endpoint("endpoints/kie_bytedance_seedance_2.json"), key) as client:
+    result = client.call({"input": {"prompt": "a red fox", "image_url": url}})
 ```
 
-Point `url` at the upload endpoint your provider documents. `field` is the file form field name,
-default `file`. `fields` adds text fields, `content_type` overrides the MIME type guessed from the
-filename, and `http` accepts a configured `httpx.Client`.
+The MIME type is guessed from the filename. Multipart specs must use `"mode": "sync"`, and the
+response is validated and extracted like any other endpoint. Set `file_field` when the provider's form
+field is not called `file`. Uploaded files may expire, so download or re-upload as needed.
 
 ## Use from another project
 

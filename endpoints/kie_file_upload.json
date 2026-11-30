@@ -1,0 +1,43 @@
+{
+  "name": "kie_file_upload",
+  "provider": "kie",
+  "base_url": "https://kieai.redpandaai.co",
+  "path": "/api/file-stream-upload",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "sync"
+  },
+  "request_encoding": "multipart",
+  "file_field": "file",
+  "outputs": [
+    {
+      "name": "url",
+      "type": "url",
+      "path": "data.downloadUrl"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": ["uploadPath"],
+    "properties": {
+      "uploadPath": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Destination folder, for example images."
+      },
+      "fileName": {
+        "type": "string",
+        "minLength": 1,
+        "description": "Optional file name. An existing file with the same name is overwritten."
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": ["data"]
+  }
+}
