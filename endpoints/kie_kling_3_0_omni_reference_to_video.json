@@ -1,0 +1,645 @@
+{
+  "name": "kie_kling_3_0_omni_reference_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "kling-3.0-omni/reference-to-video"
+        ],
+        "default": "kling-3.0-omni/reference-to-video",
+        "description": "The name of the model used to generate the task. This field is required.\n\n- This endpoint requires the `kling-3.0-omni/reference-to-video` model",
+        "examples": [
+          "kling-3.0-omni/reference-to-video"
+        ],
+        "const": "kling-3.0-omni/reference-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "description": "Input parameters for the generation task. Rules: (1) customize_multi_shots and prefer_multi_shots cannot both be true; (2) customize_multi_shots = true requires 1–6 multi_prompt shots (each 1–12 s, total ≤ 15 s); (3) otherwise omit multi_prompt.",
+        "oneOf": [
+          {
+            "title": "No Video Input",
+            "type": "object",
+            "required": [
+              "prompt",
+              "image_urls"
+            ],
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 3072,
+                "description": "Video description. It must not be empty after leading and trailing whitespace is removed. Maximum length: 3,072 characters.",
+                "examples": [
+                  "Generate a video of the character walking along a city street, using the character appearance in the reference images."
+                ]
+              },
+              "image_urls": {
+                "type": "array",
+                "description": "Array of reference image URLs. The maximum number of images depends on the number and types of reference subjects. When there is no reference video and only multi-image subjects are used, the combined number of reference images and multi-image subjects must not exceed 7. When there is no reference video and both video character and multi-image subjects are used, the combined number of reference images and multi-image subjects must not exceed 4. HTTP, HTTPS, and OSS URLs are supported. Images must be in JPG, JPEG, or PNG format; each file must not exceed 50 MB; both width and height must be at least 300 px; and the aspect ratio must be between 0.4 and 2.5.",
+                "maxItems": 7,
+                "items": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^(https?|oss)://"
+                },
+                "examples": [
+                  [
+                    "https://example.com/reference-image.jpg"
+                  ]
+                ]
+              },
+              "duration": {
+                "type": "integer",
+                "description": "Total video duration in seconds. Optional; the default is 5 seconds. Supports integer values from 3 to 15.",
+                "enum": [
+                  3,
+                  4,
+                  5,
+                  6,
+                  7,
+                  8,
+                  9,
+                  10,
+                  11,
+                  12,
+                  13,
+                  14,
+                  15
+                ],
+                "default": 5,
+                "minimum": 3,
+                "maximum": 15,
+                "examples": [
+                  5
+                ]
+              },
+              "resolution": {
+                "type": "string",
+                "description": "Video resolution. `720p` outputs a 720p video, `1080p` outputs a 1080p video, and `4k` outputs a 4K video.",
+                "enum": [
+                  "720p",
+                  "1080p",
+                  "4k"
+                ],
+                "default": "720p",
+                "examples": [
+                  "720p"
+                ]
+              },
+              "aspect_ratio": {
+                "type": "string",
+                "description": "When no video is provided, `16:9`, `9:16`, and `1:1` are supported.",
+                "enum": [
+                  "16:9",
+                  "9:16",
+                  "1:1"
+                ],
+                "default": "16:9",
+                "examples": [
+                  "16:9"
+                ]
+              },
+              "audio": {
+                "type": "boolean",
+                "description": "Whether to enable audio. When no video is provided, both `true` and `false` are supported.",
+                "examples": [
+                  true
+                ]
+              },
+              "customize_multi_shots": {
+                "type": "boolean",
+                "description": "Optional, default false. Set true for custom multi-shot (multi_prompt required).",
+                "examples": [
+                  true
+                ],
+                "default": false
+              },
+              "prefer_multi_shots": {
+                "type": "boolean",
+                "description": "Whether to enable intelligent shot planning. This field is mutually exclusive with `customize_multi_shots`.",
+                "examples": [
+                  true
+                ]
+              },
+              "multi_prompt": {
+                "type": "array",
+                "description": "List of custom shots. When `customize_multi_shots=true`, this field is required, must not be empty, and may contain up to 6 shots. When `customize_multi_shots=false`, it must be an empty array or omitted.",
+                "minItems": 1,
+                "maxItems": 6,
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "prompt",
+                    "duration"
+                  ],
+                  "properties": {
+                    "prompt": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 512,
+                      "description": "Video description for the current shot. Maximum length: 512 characters."
+                    },
+                    "duration": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12,
+                      "description": "Duration of this shot in seconds, 1–12. The sum of all shots must not exceed 15."
+                    }
+                  }
+                }
+              },
+              "elements": {
+                "type": "array",
+                "description": "List of one-time subject assets. The default is an empty array. The number of subjects is jointly limited by the reference images, reference video, and subject types. When there is no reference video and only multi-image subjects are used, the combined number of reference images and multi-image subjects must not exceed 7. When there is no reference video and only video character subjects are used, the number of video character subjects must not exceed 3. When there is no reference video and both video character and multi-image subjects are used, the number of video character subjects must not exceed 3, and the combined number of reference images and multi-image subjects must not exceed 4.",
+                "default": [],
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "description",
+                    "element_input_urls"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Subject name. It must be unique within the same request and can be referenced in the prompt using `@name`.",
+                      "examples": [
+                        "element_dog"
+                      ]
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "Subject description.",
+                      "examples": [
+                        "A happy golden retriever"
+                      ]
+                    },
+                    "element_input_urls": {
+                      "type": "array",
+                      "description": "URLs of the subject image or video assets. Provide 1 to 4 URLs.",
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "items": {
+                        "type": "string",
+                        "format": "uri",
+                        "pattern": "^(https?|oss)://"
+                      }
+                    },
+                    "element_input_audio_urls": {
+                      "type": "array",
+                      "description": "Optional list of subject reference audio URLs. If the duration can be determined, it must be between 5 and 30 seconds.",
+                      "default": [],
+                      "items": {
+                        "type": "string",
+                        "format": "uri",
+                        "pattern": "^(https?|oss)://"
+                      }
+                    },
+                    "start_time": {
+                      "type": "integer",
+                      "description": "Start time for trimming the video character subject, in milliseconds. The default is 0.",
+                      "default": 0
+                    },
+                    "end_time": {
+                      "type": "integer",
+                      "description": "End time for trimming the video character subject, in milliseconds. The default is 8,000.",
+                      "default": 8000
+                    }
+                  }
+                }
+              }
+            },
+            "allOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "additionalProperties": false
+          },
+          {
+            "title": "Video Input Only",
+            "type": "object",
+            "required": [
+              "prompt",
+              "video_urls",
+              "aspect_ratio",
+              "audio"
+            ],
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 3072,
+                "description": "Video description. It must not be empty after leading and trailing whitespace is removed. Maximum length: 3,072 characters.",
+                "examples": [
+                  "Generate natural, smooth shot transitions based on the input video."
+                ]
+              },
+              "video_urls": {
+                "type": "array",
+                "description": "Array of video URLs. Exactly 1 video is required. HTTP, HTTPS, and OSS URLs are supported. Videos must be in MP4 or MOV format; each file must not exceed 200 MB; duration must be between 3 and 15.5 seconds; width and height must each be between 700 and 4,553 px; total pixels must not exceed 8,294,400; the aspect ratio must be between 0.4 and 2; and the frame rate must be between 24 and 60 fps.",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^(https?|oss)://"
+                },
+                "examples": [
+                  [
+                    "https://example.com/reference-video.mp4"
+                  ]
+                ]
+              },
+              "resolution": {
+                "type": "string",
+                "description": "Video resolution. `720p` outputs a 720p video, `1080p` outputs a 1080p video, and `4k` outputs a 4K video.",
+                "enum": [
+                  "720p",
+                  "1080p",
+                  "4k"
+                ],
+                "default": "720p",
+                "examples": [
+                  "720p"
+                ]
+              },
+              "aspect_ratio": {
+                "type": "string",
+                "description": "Only `auto` can be used with video-only input.",
+                "enum": [
+                  "auto"
+                ],
+                "default": "auto",
+                "examples": [
+                  "auto"
+                ]
+              },
+              "audio": {
+                "type": "boolean",
+                "description": "No audio is generated when a video is provided; set false.",
+                "const": false,
+                "examples": [
+                  false
+                ]
+              },
+              "elements": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "description",
+                    "element_input_urls"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Subject name. It must be unique within the same request and can be referenced in the prompt using `@name`.",
+                      "examples": [
+                        "element_dog"
+                      ]
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "Subject description.",
+                      "examples": [
+                        "A happy golden retriever"
+                      ]
+                    },
+                    "element_input_urls": {
+                      "type": "array",
+                      "description": "URLs of the subject image or video assets. Provide 1 to 4 URLs.",
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "items": {
+                        "type": "string",
+                        "format": "uri",
+                        "pattern": "^(https?|oss)://"
+                      }
+                    },
+                    "element_input_audio_urls": {
+                      "type": "array",
+                      "description": "Optional list of subject reference audio URLs. If the duration can be determined, it must be between 5 and 30 seconds.",
+                      "default": [],
+                      "items": {
+                        "type": "string",
+                        "format": "uri",
+                        "pattern": "^(https?|oss)://"
+                      }
+                    },
+                    "start_time": {
+                      "type": "integer",
+                      "description": "Start time for trimming the video character subject, in milliseconds. The default is 0.",
+                      "default": 0
+                    },
+                    "end_time": {
+                      "type": "integer",
+                      "description": "End time for trimming the video character subject, in milliseconds. The default is 8,000.",
+                      "default": 8000
+                    }
+                  }
+                },
+                "description": "List of one-time subject assets. The number of subjects is jointly limited by the reference images, reference video, and subject types.\n- When a reference video and only multi-image subjects are used, the combined number of reference images and multi-image subjects must not exceed 4.\n- When a reference video and only video character subjects are used, the number of video character subjects must not exceed 1.\n- When a reference video is provided, video character subjects cannot be used together with multi-image subjects or reference images.",
+                "default": []
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 3072,
+                "description": "Video description. It must not be empty after leading and trailing whitespace is removed. Maximum length: 3,072 characters.",
+                "examples": [
+                  "Generate a video of the character walking along a city street, using the character shown in the reference video and images."
+                ]
+              },
+              "image_urls": {
+                "type": "array",
+                "description": "Array of reference image URLs. The maximum number of images depends on the number and types of reference subjects.\n    When only multi-image subjects are used, the combined number of reference images and multi-image subjects must not exceed 4.\n    Video character subjects cannot be used together with multi-image subjects or reference images.\nHTTP, HTTPS, and OSS URLs are supported. Images must be in JPG, JPEG, or PNG format; each file must not exceed 50 MB; both width and height must be at least 300 px; and the aspect ratio must be between 0.4 and 2.5.",
+                "maxItems": 4,
+                "items": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^(https?|oss)://"
+                },
+                "examples": [
+                  [
+                    "https://example.com/reference-image.jpg"
+                  ]
+                ]
+              },
+              "video_urls": {
+                "type": "array",
+                "description": "Array of video URLs. Exactly 1 video is required. HTTP, HTTPS, and OSS URLs are supported. Videos must be in MP4 or MOV format; each file must not exceed 200 MB; duration must be between 3 and 15.5 seconds; width and height must each be between 700 and 4,553 px; total pixels must not exceed 8,294,400; the aspect ratio must be between 0.4 and 2; and the frame rate must be between 24 and 60 fps.",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^(https?|oss)://"
+                },
+                "examples": [
+                  [
+                    "https://example.com/reference-video.mp4"
+                  ]
+                ]
+              },
+              "duration": {
+                "type": "integer",
+                "description": "Total video duration in seconds. Optional; the default is 5 seconds. Supports integer values from 3 to 15.",
+                "enum": [
+                  3,
+                  4,
+                  5,
+                  6,
+                  7,
+                  8,
+                  9,
+                  10,
+                  11,
+                  12,
+                  13,
+                  14,
+                  15
+                ],
+                "default": 5,
+                "minimum": 3,
+                "maximum": 15,
+                "examples": [
+                  5
+                ]
+              },
+              "resolution": {
+                "type": "string",
+                "description": "Video resolution. `720p` outputs a 720p video, `1080p` outputs a 1080p video, and `4k` outputs a 4K video.",
+                "enum": [
+                  "720p",
+                  "1080p",
+                  "4k"
+                ],
+                "default": "720p",
+                "examples": [
+                  "720p"
+                ]
+              },
+              "aspect_ratio": {
+                "type": "string",
+                "description": "Video aspect ratio.",
+                "enum": [
+                  "16:9",
+                  "9:16",
+                  "1:1"
+                ],
+                "default": "16:9",
+                "examples": [
+                  "16:9"
+                ]
+              },
+              "audio": {
+                "type": "boolean",
+                "description": "No audio is generated when a video is provided; set false.",
+                "const": false,
+                "examples": [
+                  false
+                ]
+              },
+              "elements": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "description",
+                    "element_input_urls"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Subject name. It must be unique within the same request and can be referenced in the prompt using `@name`.",
+                      "examples": [
+                        "element_dog"
+                      ]
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "Subject description.",
+                      "examples": [
+                        "A happy golden retriever"
+                      ]
+                    },
+                    "element_input_urls": {
+                      "type": "array",
+                      "description": "URLs of the subject image or video assets. Provide 1 to 4 URLs.",
+                      "minItems": 1,
+                      "maxItems": 4,
+                      "items": {
+                        "type": "string",
+                        "format": "uri",
+                        "pattern": "^(https?|oss)://"
+                      }
+                    },
+                    "element_input_audio_urls": {
+                      "type": "array",
+                      "description": "Optional list of subject reference audio URLs. If the duration can be determined, it must be between 5 and 30 seconds.",
+                      "default": [],
+                      "items": {
+                        "type": "string",
+                        "format": "uri",
+                        "pattern": "^(https?|oss)://"
+                      }
+                    },
+                    "start_time": {
+                      "type": "integer",
+                      "description": "Start time for trimming the video character subject, in milliseconds. The default is 0.",
+                      "default": 0
+                    },
+                    "end_time": {
+                      "type": "integer",
+                      "description": "End time for trimming the video character subject, in milliseconds. The default is 8,000.",
+                      "default": 8000
+                    }
+                  }
+                },
+                "description": "List of one-time subject assets. When a reference video and only multi-image subjects are used, the combined number of reference images and multi-image subjects must not exceed 4. When a reference video and only video character subjects are used, the number of video character subjects must not exceed 1. When a reference video is provided, video character subjects cannot be used together with multi-image subjects or reference images.\nNote: This field is unavailable when video input is provided and `customize_multi_shots=false` (it must be an empty array or omitted).",
+                "default": []
+              }
+            },
+            "title": "Video with Images",
+            "required": [
+              "prompt",
+              "image_urls",
+              "video_urls",
+              "audio"
+            ],
+            "allOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "examples": [
+      {
+        "model": "kling-3.0-omni/reference-to-video",
+        "callBackUrl": "https://your-domain.com/api/callback",
+        "input": {
+          "prompt": "Generate a video of the character walking along a city street, using the character appearance in the reference images.",
+          "image_urls": [
+            "https://example.com/character-reference.png"
+          ],
+          "customize_multi_shots": true,
+          "multi_prompt": [
+            {
+              "prompt": "A wide shot of the character walking through the city.",
+              "duration": 2
+            },
+            {
+              "prompt": "A close-up of the character looking toward the camera.",
+              "duration": 3
+            }
+          ],
+          "audio": true,
+          "resolution": "720p",
+          "aspect_ratio": "16:9",
+          "duration": 5,
+          "elements": []
+        }
+      },
+      {
+        "model": "kling-3.0-omni/reference-to-video",
+        "callBackUrl": "https://your-domain.com/api/callback",
+        "input": {
+          "prompt": "Generate a natural, smooth video based on the input video.",
+          "video_urls": [
+            "https://example.com/reference-video.mp4"
+          ],
+          "audio": false,
+          "resolution": "720p",
+          "aspect_ratio": "auto"
+        }
+      },
+      {
+        "model": "kling-3.0-omni/reference-to-video",
+        "callBackUrl": "https://your-domain.com/api/callback",
+        "input": {
+          "prompt": "Generate a video of the character walking along a city street, using the character shown in the reference video and images.",
+          "image_urls": [
+            "https://example.com/reference-image.jpg"
+          ],
+          "video_urls": [
+            "https://example.com/reference-video.mp4"
+          ],
+          "audio": false,
+          "resolution": "1080p",
+          "aspect_ratio": "16:9",
+          "duration": 5
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

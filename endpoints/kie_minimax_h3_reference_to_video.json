@@ -1,0 +1,206 @@
+{
+  "name": "kie_minimax_h3_reference_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The name of the model used for the generation task. Used for MiniMax H3 reference-to-video.",
+        "enum": [
+          "minimax-h3/reference-to-video"
+        ],
+        "default": "minimax-h3/reference-to-video",
+        "const": "minimax-h3/reference-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "The callback URL after the task is completed.",
+        "format": "uri"
+      },
+      "input": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "duration"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Video generation prompt, length is between 1 and 7000 characters.",
+            "minLength": 1,
+            "maxLength": 7000,
+            "examples": [
+              "Generate a continuous cinematic video referencing the characters, actions, and scenes in the input material"
+            ]
+          },
+          "reference_image_urls": {
+            "type": "array",
+            "description": "Array of reference image URLs. Supports up to 9 images. Publicly accessible HTTP(S) URL; supported image formats include JPG, JPEG, PNG, WEBP, HEIC, and HEIF; a single image size cannot exceed 30 MB; the side length of the image must be between 256 and 5760 pixels, and the aspect ratio must be between 0.4 and 2.5. Provide at least one of reference_image_urls or reference_video_urls.",
+            "maxItems": 9,
+            "items": {
+              "type": "string",
+              "pattern": "^(https?|oss)://",
+              "format": "uri"
+            },
+            "examples": [
+              [
+                "https://example.com/reference-image-1.jpg",
+                "https://example.com/reference-image-2.jpg"
+              ]
+            ]
+          },
+          "reference_video_urls": {
+            "type": "array",
+            "description": "Array of reference video URLs. Supports up to 3 videos. Supports MP4, MOV; video encoding supports H.264, H.265; a single file size cannot exceed 50 MB; the duration of a single segment is 2 to 15 seconds, and the total duration of all reference videos cannot exceed 15 seconds; the video side length must be between 256 and 5760 pixels, the aspect ratio must be between 0.4 and 2.5, and the frame rate must be between 23.976 and 60. Provide at least one of reference_image_urls or reference_video_urls.",
+            "maxItems": 3,
+            "items": {
+              "type": "string",
+              "pattern": "^(https?|oss)://",
+              "format": "uri"
+            },
+            "examples": [
+              [
+                "https://example.com/reference-video.mp4"
+              ]
+            ]
+          },
+          "reference_audio_urls": {
+            "type": "array",
+            "description": "Array of reference audio URLs. Supports up to 3 audios. Supports WAV, MP3; a single file size cannot exceed 15 MB; the duration of a single segment is 2 to 15 seconds, and the total duration of all reference audios cannot exceed 15 seconds. reference_audio cannot be used alone, it must be accompanied by reference_image or reference_video.",
+            "maxItems": 3,
+            "items": {
+              "type": "string",
+              "pattern": "^(https?|oss)://",
+              "format": "uri"
+            },
+            "examples": [
+              [
+                "https://example.com/reference-audio.mp3"
+              ]
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "description": "Video aspect ratio. The default is adaptive, or a specific ratio can be specified.",
+            "enum": [
+              "adaptive",
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "default": "adaptive"
+          },
+          "duration": {
+            "type": "integer",
+            "description": "The duration of the generated video, supporting integer values from 4 to 15 seconds.",
+            "enum": [
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15
+            ],
+            "default": 6,
+            "minimum": 4,
+            "maximum": 15,
+            "examples": [
+              6
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "description": "Video resolution.",
+            "enum": [
+              "768P",
+              "2K"
+            ],
+            "default": "2K"
+          }
+        },
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      {
+        "model": "minimax-h3/reference-to-video",
+        "callBackUrl": "https://example.com/callback",
+        "input": {
+          "prompt": "Generate a continuous cinematic video referencing the characters, actions, and scenes in the input material",
+          "reference_image_urls": [
+            "https://example.com/reference-image.jpg"
+          ],
+          "reference_video_urls": [
+            "https://example.com/reference-video.mp4"
+          ],
+          "reference_audio_urls": [
+            "https://example.com/reference-audio.mp3"
+          ],
+          "aspect_ratio": "adaptive",
+          "duration": 6
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

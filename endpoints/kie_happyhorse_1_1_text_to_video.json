@@ -1,0 +1,127 @@
+{
+  "name": "kie_happyhorse_1_1_text_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "happyhorse-1-1/text-to-video"
+        ],
+        "default": "happyhorse-1-1/text-to-video",
+        "description": "The model name used for generation. This endpoint must use `happyhorse-1-1/text-to-video`.",
+        "const": "happyhorse-1-1/text-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Input parameters for the generation task.",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Text description of the video to generate.  Supports any language. Maximum 5,000 non-Chinese characters or 2,500 Chinese",
+            "maxLength": 5000,
+            "examples": [
+              "A dog running on the earth"
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "description": "Output video resolution.\nOptions: 720p; 1080p",
+            "default": "1080p",
+            "examples": [
+              "1080p"
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1",
+              "4:3",
+              "3:4",
+              "4:5",
+              "5:4",
+              "9:21",
+              "21:9"
+            ],
+            "description": "Output video aspect ratio.\nOptions: 16:9; 9:16; 1:1; 4:3; 3:4; 4:5; 5:4; 9:21; 21:9",
+            "default": "16:9",
+            "examples": [
+              "16:9"
+            ]
+          },
+          "duration": {
+            "type": "number",
+            "description": "Output video duration in seconds. Integer, 3–15. Default 5.",
+            "minimum": 3,
+            "maximum": 15,
+            "multipleOf": 1,
+            "default": 5,
+            "examples": [
+              5
+            ]
+          }
+        },
+        "required": [
+          "prompt"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

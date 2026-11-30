@@ -1,0 +1,168 @@
+{
+  "name": "kie_ideogram_character_edit",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "ideogram/character-edit",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `ideogram/character-edit` for this endpoint",
+        "enum": [
+          "ideogram/character-edit"
+        ],
+        "examples": [
+          "ideogram/character-edit"
+        ],
+        "type": "string",
+        "const": "ideogram/character-edit"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "The prompt to fill the masked part of the image. (Max length: 5000 characters)",
+            "examples": [
+              "A fabulous look head tilted down, looking forward with a smile\n"
+            ],
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "image_url": {
+            "description": "The image URL to generate an image from. Should have the same aspect ratio as the mask. (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 10.0MB)",
+            "examples": [
+              "https://file.aiquickdraw.com/custom-page/akr/section-images/17557680349256sa0lk53.webp"
+            ],
+            "type": "string"
+          },
+          "mask_url": {
+            "description": "The mask URL to inpaint the image. Should have the same aspect ratio as the input image. (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 10.0MB)",
+            "examples": [
+              "https://file.aiquickdraw.com/custom-page/akr/section-images/1755768046014ftgvma28.webp"
+            ],
+            "type": "string"
+          },
+          "reference_image_urls": {
+            "description": "A set of images to use as character references. Currently only 1 image is supported, rest will be ignored. (maximum total size 10MB across all character references). The images should be in JPEG, PNG or WebP format (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 10.0MB)",
+            "examples": [
+              [
+                "https://file.aiquickdraw.com/custom-page/akr/section-images/1755768064644jodsmfhq.webp"
+              ]
+            ],
+            "items": {
+              "format": "uri",
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 1
+          },
+          "rendering_speed": {
+            "default": "BALANCED",
+            "description": "The rendering speed to use. Default value: \"BALANCED\"",
+            "enum": [
+              "TURBO",
+              "BALANCED",
+              "QUALITY"
+            ],
+            "examples": [
+              "BALANCED"
+            ],
+            "type": "string"
+          },
+          "style": {
+            "default": "AUTO",
+            "description": "The style type to generate with. Default value: \"AUTO\"",
+            "enum": [
+              "AUTO",
+              "REALISTIC",
+              "FICTION"
+            ],
+            "examples": [
+              "AUTO"
+            ],
+            "type": "string"
+          },
+          "expand_prompt": {
+            "description": "Determine if MagicPrompt should be used in generating the request or not. Default value: true (Boolean value (true/false))",
+            "examples": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "num_images": {
+            "default": "1",
+            "description": "Number of images to generate.",
+            "enum": [
+              "1",
+              "2",
+              "3",
+              "4"
+            ],
+            "examples": [
+              "1"
+            ],
+            "type": "string"
+          },
+          "seed": {
+            "description": "Seed for the random number generator",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prompt",
+          "image_url",
+          "mask_url",
+          "reference_image_urls"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

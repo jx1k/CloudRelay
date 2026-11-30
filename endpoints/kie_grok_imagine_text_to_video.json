@@ -1,0 +1,145 @@
+{
+  "name": "kie_grok_imagine_text_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "grok-imagine/text-to-video"
+        ],
+        "default": "grok-imagine/text-to-video",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `grok-imagine/text-to-video` for this endpoint",
+        "examples": [
+          "grok-imagine/text-to-video"
+        ],
+        "const": "grok-imagine/text-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive video generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when video generation completes\n- Callback includes generated video URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing video results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the video generation task",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Text prompt describing the desired video motion. Required field.\n\n- Should be detailed and specific about the desired visual motion\n- Describe movement, action sequences, camera work, and timing\n- Include details about subjects, environments, and motion dynamics\n- Maximum length: 5000 characters\n- Supports English language prompts",
+            "examples": [
+              "A couple of doors open to the right one by one randomly and stay open, to show the inside, each is either a living room, or a kitchen, or a bedroom or an office, with little people living inside."
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "description": "Specifies the width-to-height ratio of the generated video. Controls the aspect ratio of the output.\n\n- **2:3**: Portrait orientation (vertical)\n- **3:2**: Landscape orientation (horizontal)\n- **1:1**: Square format\n- **16:9**: Wide screen format\n- **9:16**: Tall screen format\n\nDefault: 2:3",
+            "enum": [
+              "2:3",
+              "3:2",
+              "1:1",
+              "16:9",
+              "9:16"
+            ],
+            "default": "2:3",
+            "examples": [
+              "2:3"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "description": "Specifies the generation mode affecting the style and intensity of motion.\n\n- **fun**: More creative and playful interpretation\n- **normal**: Balanced approach with good motion quality\n- **spicy**: More dynamic and intense motion effects\n\nDefault: normal",
+            "enum": [
+              "fun",
+              "normal",
+              "spicy"
+            ],
+            "default": "normal",
+            "examples": [
+              "normal"
+            ]
+          },
+          "duration": {
+            "type": "number",
+            "description": "The duration of the generated video (in seconds) (6-30). (Minimum: 6, Maximum: 30, Step: 1)"
+          },
+          "resolution": {
+            "type": "string",
+            "description": "The resolution of the generated video.",
+            "enum": [
+              "480p",
+              "720p",
+              "1080p"
+            ],
+            "default": "480p",
+            "examples": [
+              "480p"
+            ]
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "prompt"
+        ]
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "examples": [
+      {
+        "model": "grok-imagine/text-to-video",
+        "callBackUrl": "https://your-domain.com/api/callback",
+        "input": {
+          "prompt": "A couple of doors open to the right one by one randomly and stay open, to show the inside, each is either a living room, or a kitchen, or a bedroom or an office, with little people living inside.",
+          "aspect_ratio": "2:3",
+          "mode": "normal"
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

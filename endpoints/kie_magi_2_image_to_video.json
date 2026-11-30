@@ -1,0 +1,145 @@
+{
+  "name": "kie_magi_2_image_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The name of the model used for the generation task. Used for MAGI-2 image-to-video.",
+        "enum": [
+          "magi-2/image-to-video"
+        ],
+        "default": "magi-2/image-to-video",
+        "const": "magi-2/image-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "The callback URL after the task is completed.",
+        "format": "uri"
+      },
+      "input": {
+        "type": "object",
+        "required": [
+          "first_frame_url",
+          "prompt"
+        ],
+        "properties": {
+          "first_frame_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Public URL of the first-frame image (JPG / PNG / WEBP). The video starts from this image, and the output follows its aspect ratio.",
+            "examples": [
+              "https://static.aiquickdraw.com/tools/example/1795511889736_JtvqK0LK.jpg"
+            ]
+          },
+          "last_frame_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Optional. Public URL of the last-frame image (JPG / PNG / WEBP). If provided, the video ends on this image.",
+            "examples": [
+              "https://example.com/last-frame.jpg"
+            ]
+          },
+          "prompt": {
+            "type": "string",
+            "maxLength": 15000,
+            "description": "Text prompt, up to 15,000 characters. Describe the motion, camera moves and sound; put dialogue in quotes.",
+            "examples": [
+              "The scene comes to life from the first frame: the camera slowly pushes in while the main subject moves naturally and light and background details shift gently. Sound: ambience that matches the scene, continuing to the very last frame."
+            ],
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 30,
+            "default": 5,
+            "description": "Video length in seconds: any whole number from 4 to 30. Billed per second of video.",
+            "examples": [
+              5
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "1080p"
+            ],
+            "default": "1080p",
+            "description": "Output resolution. Only 1080p is available.",
+            "examples": [
+              "1080p"
+            ]
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether to generate sound with the video (dialogue, sound effects, ambience). Set to false for a silent video; the price is the same.",
+            "examples": [
+              true
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Optional random seed (0–2147483647). Random if omitted."
+          }
+        }
+      }
+    },
+    "examples": [
+      {
+        "model": "magi-2/image-to-video",
+        "callBackUrl": "https://example.com/callback",
+        "input": {
+          "first_frame_url": "https://static.aiquickdraw.com/tools/example/1795511889736_JtvqK0LK.jpg",
+          "prompt": "The scene comes to life from the first frame: the camera slowly pushes in while the main subject moves naturally and light and background details shift gently. Sound: ambience that matches the scene, continuing to the very last frame.",
+          "duration": 5,
+          "resolution": "1080p",
+          "generate_audio": true
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

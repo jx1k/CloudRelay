@@ -1,0 +1,161 @@
+{
+  "name": "kie_qwen3_text_to_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "qwen3/text-to-image",
+        "description": "The model name used for generation. This field is required. This endpoint must use the `qwen3/text-to-image` model.",
+        "enum": [
+          "qwen3/text-to-image"
+        ],
+        "examples": [
+          "qwen3/text-to-image"
+        ],
+        "type": "string",
+        "const": "qwen3/text-to-image"
+      },
+      "callBackUrl": {
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent.",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the text-to-image generation task.",
+        "properties": {
+          "prompt": {
+            "description": "The positive prompt that describes the image content, style, and composition you want to generate or edit. Both Chinese and English are supported.",
+            "examples": [
+              "A futuristic city at sunset, cinematic lighting, ultra detailed."
+            ],
+            "maxLength": 5000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "resolution": {
+            "description": "The output image resolution.",
+            "enum": [
+              "1K",
+              "2K"
+            ],
+            "examples": [
+              "1K"
+            ],
+            "type": "string"
+          },
+          "image_size": {
+            "default": "16:9",
+            "description": "The output image size. ",
+            "enum": [
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "16:9",
+              "9:16",
+              "21:9"
+            ],
+            "examples": [
+              "1:1"
+            ],
+            "type": "string"
+          },
+          "output_format": {
+            "description": "Output format: png or jpeg. Set this field explicitly.",
+            "enum": [
+              "png",
+              "jpeg"
+            ],
+            "examples": [
+              "png"
+            ],
+            "type": "string"
+          },
+          "prompt_extend": {
+            "default": true,
+            "description": "Whether to enable intelligent prompt rewriting. Default: true (recommended). When enabled, the model optimizes the positive prompt, which significantly improves results for simple descriptions.",
+            "examples": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "negative_prompt": {
+            "description": "The negative prompt that describes content you do not want to appear in the image.",
+            "examples": [
+              "blurry, low quality, distorted"
+            ],
+            "maxLength": 5000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "seed": {
+            "description": "Random seed, 0–2147483647. If omitted, a random seed is used.",
+            "examples": [
+              1
+            ],
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "nsfw_checker": {
+            "default": false,
+            "description": "Whether to enable content filtering. Optional. Defaults to false. When set to false, content filtering is disabled and all results are returned directly by the model. Note: Content filtering cannot guarantee that all inappropriate content will be detected. If the filtering results do not meet your requirements, you must implement additional content moderation measures.",
+            "examples": [
+              false
+            ],
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

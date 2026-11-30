@@ -1,0 +1,116 @@
+{
+  "name": "kie_bytedance_seedream",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "bytedance/seedream",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `bytedance/seedream` for this endpoint",
+        "enum": [
+          "bytedance/seedream"
+        ],
+        "examples": [
+          "bytedance/seedream"
+        ],
+        "type": "string",
+        "const": "bytedance/seedream"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "The text prompt used to generate the image (Max length: 5000 characters)",
+            "examples": [
+              "A 2D flat art style campsite poster with the text “Kie AI Seedream 3.0 API”. The scene includes mountains, brown tents under a sunny sky, a rabbit, a deer, some birds, green grass, and a flowing river, all illustrated in clean vector art."
+            ],
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "image_size": {
+            "default": "square_hd",
+            "description": "Output size preset. One of square, square_hd, portrait_4_3, portrait_16_9, landscape_4_3, landscape_16_9.",
+            "enum": [
+              "square",
+              "square_hd",
+              "portrait_4_3",
+              "portrait_16_9",
+              "landscape_4_3",
+              "landscape_16_9"
+            ],
+            "examples": [
+              "square_hd"
+            ],
+            "type": "string"
+          },
+          "guidance_scale": {
+            "default": 2.5,
+            "description": "Controls how closely the output image aligns with the input prompt. Higher values mean stronger prompt correlation. (Min: 1, Max: 10, Step: 0.1) (step: 0.1)",
+            "examples": [
+              2.5
+            ],
+            "maximum": 10,
+            "minimum": 1,
+            "type": "number"
+          },
+          "seed": {
+            "description": "Random seed to control the stochasticity of image generation.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

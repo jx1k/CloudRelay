@@ -1,0 +1,130 @@
+{
+  "name": "kie_happyhorse_text_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `happyhorse/text-to-video` for this endpoint",
+        "enum": [
+          "happyhorse/text-to-video"
+        ],
+        "default": "happyhorse/text-to-video",
+        "examples": [
+          "happyhorse/text-to-video"
+        ],
+        "const": "happyhorse/text-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Text prompt describing the video to generate (any language). Up to 5,000 characters.",
+            "maxLength": 5000,
+            "examples": [
+              "A miniature city built from cardboard and bottle caps comes to life at night. A cardboard train slowly passes through, with small lights dotting the scene and illuminating the way ahead."
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "description": "Output video resolution: 720p or 1080p (default).",
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "default": "1080p",
+            "examples": [
+              "1080p"
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "description": "Output aspect ratio. Valid values: 16:9 (default), 9:16, 1:1, 4:3, 3:4.",
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1",
+              "4:3",
+              "3:4"
+            ],
+            "default": "16:9",
+            "examples": [
+              "16:9"
+            ]
+          },
+          "duration": {
+            "type": "integer",
+            "description": "Output duration in seconds (integer). Must be between 3 and 15. Defaults to 5.",
+            "default": 5,
+            "examples": [
+              5
+            ],
+            "minimum": 3,
+            "maximum": 15
+          },
+          "seed": {
+            "type": "integer",
+            "description": "Random seed for reproducibility.",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "prompt"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

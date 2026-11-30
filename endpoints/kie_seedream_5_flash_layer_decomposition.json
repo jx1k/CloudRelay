@@ -1,0 +1,121 @@
+{
+  "name": "kie_seedream_5_flash_layer_decomposition",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "seedream/5-flash-layer-decomposition",
+        "description": "The model name used to execute the layer separation task. Required field.\n\n- Must be `seedream/5-flash-layer-decomposition` for this endpoint",
+        "enum": [
+          "seedream/5-flash-layer-decomposition"
+        ],
+        "examples": [
+          "seedream/5-flash-layer-decomposition"
+        ],
+        "type": "string",
+        "const": "seedream/5-flash-layer-decomposition"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive task completion notifications. Optional, but recommended for production environments.\n\n- Upon task completion, the system will send a POST request to this URL\n- The callback content includes task status, generated result URLs, and task information\n- You can also actively query the task status through the get task details interface\n- For callback signature verification methods, please refer to the [Webhook Verification Guide](/common-api/webhook-verification)",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the layer separation task",
+        "properties": {
+          "prompt": {
+            "description": "Optional prompt for layer separation.\n\n- When a prompt is provided, the model separates the specified elements based on the prompt\n- When no prompt is provided, the model automatically identifies the main elements in the image\n- Supports using `<bbox>x1 y1 x2 y2</bbox>` to precisely specify element positions, recommending the use of normalized coordinates in the 0-1000 range\n- Length: 4–5000 characters",
+            "examples": [
+              "Separate the title text <bbox>179 58 809 197</bbox> and the parrot <bbox>330 274 641 991</bbox> into independent layers"
+            ],
+            "maxLength": 5000,
+            "minLength": 4,
+            "type": "string"
+          },
+          "image_url": {
+            "description": "The source image URL for layer separation.\n\n- Must upload exactly 1 image\n- Supported formats: PNG, JPEG.\n- Image size must not exceed 30 MB\n- Total pixel range is 262,144-36,000,000\n- Aspect ratio range is 1:16-16:1",
+            "examples": [
+              "https://static.aiquickdraw.com/tools/example/1786019968051_cKRYLHHu.png"
+            ],
+            "format": "uri",
+            "type": "string"
+          },
+          "size": {
+            "default": "auto",
+            "description": "Resolution level of the output image. The base image maintains the aspect ratio of the input image, and each separated layer maintains the aspect ratio of the corresponding element in the original image.\n\n- `auto`: Automatically selected based on the input image size\n- `1K`: 1K resolution level\n- `1.5K`: 1.5K resolution level\n- `2K`: 2K resolution level",
+            "enum": [
+              "auto",
+              "1K",
+              "1.5K",
+              "2K"
+            ],
+            "examples": [
+              "2K"
+            ],
+            "type": "string"
+          },
+          "output_format": {
+            "default": "jpeg",
+            "description": "Output format of the base image. This parameter only controls the base image format; all separated layers are fixed to output as PNG.",
+            "enum": [
+              "png",
+              "jpeg"
+            ],
+            "examples": [
+              "jpeg"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_url"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

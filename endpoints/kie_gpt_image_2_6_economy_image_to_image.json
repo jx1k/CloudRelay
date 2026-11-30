@@ -1,0 +1,142 @@
+{
+  "name": "kie_gpt_image_2_6_economy_image_to_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "gpt-image-2-6/economy-image-to-image"
+        ],
+        "default": "gpt-image-2-6/economy-image-to-image",
+        "description": "The model name used for generation. This endpoint must use `gpt-image-2-6/economy-image-to-image`.",
+        "const": "gpt-image-2-6/economy-image-to-image"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent. To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification).",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Input parameters for the image-to-image task.",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000,
+            "description": "Instruction for how to edit or combine the input images. Say what should stay the same and what should change. Put any text that should appear in the image in quotes. Required, 1 to 20,000 characters.",
+            "examples": [
+              "Keep the shelf, the mug shapes, the window light and the camera angle unchanged. Change the glaze of every mug to matte black, and add a small chalkboard sign on the top shelf that reads \"FRESH ROAST\" in white chalk lettering."
+            ]
+          },
+          "input_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 16,
+            "description": "Publicly accessible URLs of the images to edit or use as references. Optional. Up to 16 images; JPEG, PNG or WebP (including jpg), up to 30 MB each. With several images, refer to them by order in the prompt.",
+            "examples": [
+              [
+                "https://example.com/your-image.png"
+              ]
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "1:1",
+              "16:9",
+              "9:16",
+              "3:2",
+              "2:3",
+              "21:9",
+              "4:3"
+            ],
+            "default": "auto",
+            "description": "Aspect ratio of the output image. `auto` (default) lets the model choose the frame that best fits the prompt and input images. Economy supports `auto`, `1:1`, `16:9`, `9:16`, `3:2`, `2:3`, `21:9`, `4:3` only.",
+            "examples": [
+              "auto"
+            ]
+          },
+          "background": {
+            "type": "string",
+            "enum": [
+              "transparent",
+              "opaque",
+              "auto"
+            ],
+            "default": "auto",
+            "description": "Background handling.\n- `transparent`: transparent background, useful for product cut-outs, icons and stickers\n- `opaque`: always a solid background\n- `auto` (default): the model decides",
+            "examples": [
+              "auto"
+            ]
+          },
+          "output_format": {
+            "type": "string",
+            "enum": [
+              "png"
+            ],
+            "default": "png",
+            "description": "Output image format. Default `png`. Economy supports `png` only.",
+            "examples": [
+              "png"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "name": "kie_qwen2_image_edit",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "qwen2/image-edit",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `qwen2/image-edit` for this endpoint",
+        "enum": [
+          "qwen2/image-edit"
+        ],
+        "examples": [
+          "qwen2/image-edit"
+        ],
+        "type": "string",
+        "const": "qwen2/image-edit"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "The prompt to generate the image with (Max length: 800 characters)",
+            "examples": [
+              "Make the sky a warm sunset."
+            ],
+            "maxLength": 800,
+            "type": "string"
+          },
+          "image_url": {
+            "description": "URLs of the images to edit. Supports up to 3 images. (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 10.0MB)",
+            "examples": [
+              [
+                "https://file.aiquickdraw.com/custom-page/akr/section-images/1755603225969i6j87xnw.jpg"
+              ]
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 3
+          },
+          "image_size": {
+            "default": "16:9",
+            "description": "The size of the generated image. Default value: 16:9",
+            "enum": [
+              "1:1",
+              "2:3",
+              "3:2",
+              "3:4",
+              "4:3",
+              "9:16",
+              "16:9",
+              "21:9"
+            ],
+            "examples": [
+              "16:9"
+            ],
+            "type": "string"
+          },
+          "seed": {
+            "description": "The same seed and the same prompt given to the same version of the model will output the same image every time.",
+            "type": "integer"
+          },
+          "output_format": {
+            "description": "Output format: png or jpeg. Set this field explicitly.",
+            "enum": [
+              "jpeg",
+              "png"
+            ],
+            "examples": [
+              "png"
+            ],
+            "type": "string"
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "prompt",
+          "image_url"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "name": "kie_seedream_5_5_layer_decomposition",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "seedream/5-5-layer-decomposition",
+        "description": "The model name used to execute the layer decomposition task. Required field.\n\n- Must be `seedream/5-5-layer-decomposition` for this endpoint",
+        "enum": [
+          "seedream/5-5-layer-decomposition"
+        ],
+        "examples": [
+          "seedream/5-5-layer-decomposition"
+        ],
+        "type": "string",
+        "const": "seedream/5-5-layer-decomposition"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive task completion notifications. Optional, but recommended for production environments.\n\n- Upon task completion, the system will send a POST request to this URL\n- The callback content includes task status, generated result URLs, and task information\n- You can also actively query the task status through the get task details interface\n- For callback signature verification methods, please refer to the [Webhook Verification Guide](/common-api/webhook-verification)",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the layer decomposition task",
+        "properties": {
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "examples": [
+              "https://static.aiquickdraw.com/tools/example/1786019968051_cKRYLHHu.png"
+            ],
+            "description": "Required. URL of the image to decompose.\n\n- Exactly 1 image, publicly accessible URL\n- Supported formats: JPEG, PNG, WEBP\n- Max 10 MB"
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Optional. Describes which elements to separate, 0–2000 characters.\n\n- When provided, the model separates the described elements\n- When empty, the model identifies the main elements automatically\n- You can use `<bbox>x1 y1 x2 y2</bbox>` to mark element positions, with coordinates normalized to 0–1000",
+            "minLength": 0,
+            "maxLength": 2000,
+            "examples": [
+              "Separate the title text <bbox>179 58 809 197</bbox> and the parrot <bbox>330 274 641 991</bbox> into independent layers"
+            ]
+          },
+          "size": {
+            "type": "string",
+            "description": "Resolution tier of the output images. Defaults to `auto`.\n\n- `auto`: keeps the input size (raised to 1K if smaller, reduced to 2K if larger); billed at the 2K rate\n- `1K` / `1.5K` / `2K`: fixed resolution tier",
+            "enum": [
+              "auto",
+              "1K",
+              "1.5K",
+              "2K"
+            ],
+            "examples": [
+              "auto"
+            ],
+            "default": "auto"
+          },
+          "output_format": {
+            "type": "string",
+            "description": "Format of the base image. Defaults to `png`. Only affects the base image; separated layers are always PNG (transparent background).",
+            "enum": [
+              "png",
+              "jpeg"
+            ],
+            "examples": [
+              "png"
+            ],
+            "default": "png"
+          },
+          "max_images": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 100,
+            "default": 30,
+            "examples": [
+              30
+            ],
+            "description": "Maximum number of output images, including the base image. Range 2–100, defaults to 30. Billing is based on the number of images actually returned."
+          },
+          "text_recognition": {
+            "type": "boolean",
+            "default": false,
+            "examples": [
+              false
+            ],
+            "description": "Whether to recognize text in the layers. Defaults to `false`."
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "image_url"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

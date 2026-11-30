@@ -1,0 +1,172 @@
+{
+  "name": "kie_ai_music_api_speech",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "audio",
+      "type": "audio_url",
+      "path": "data.response.data[*].audio_url"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "Model identifier. Always `ai-music-api/speech`.",
+        "enum": [
+          "ai-music-api/speech"
+        ],
+        "examples": [
+          "ai-music-api/speech"
+        ],
+        "const": "ai-music-api/speech",
+        "default": "ai-music-api/speech"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "title": "Callback URL",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n- The system POSTs task status and results to this URL when generation completes\n- The callback includes generated URLs and task information\n- Your callback endpoint should accept POST requests with a JSON payload\n- Alternatively, poll GET /api/v1/jobs/recordInfo?taskId=... (see [Get Task Details](/market/common/get-task-detail)). For Suno audio tasks the tracks are in data.response.data[] (audio_url, stream_audio_url, image_url, id, duration).\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification)"
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task. Simple and Advanced fields are mutually exclusive: Simple sends only `customMode=false` and `prompt`; Advanced sends `customMode=true` and `script`, plus optional fields.",
+        "properties": {
+          "customMode": {
+            "type": "boolean",
+            "title": "Mode",
+            "description": "Mode switch. Required. `false` is Simple, `true` is Advanced.",
+            "examples": [
+              false
+            ]
+          },
+          "prompt": {
+            "type": "string",
+            "title": "Scene prompt",
+            "description": "Simple only. A one-line scene description; the model writes the script. Required. After trimming whitespace, 1–3000 characters.",
+            "minLength": 1,
+            "maxLength": 3000,
+            "examples": [
+              "A short morning news intro about sunny weather"
+            ]
+          },
+          "script": {
+            "type": "string",
+            "title": "Script",
+            "description": "Advanced only. The text to be spoken. Required. After trimming whitespace, 1–5000 characters. Multiline is supported; use `\\n` for line breaks in JSON.",
+            "minLength": 1,
+            "maxLength": 5000,
+            "examples": [
+              "Welcome to today's briefing. The weather is clear and the city is awake."
+            ]
+          },
+          "tone": {
+            "type": "string",
+            "title": "Tone",
+            "description": "Advanced only, optional. Tone, rhythm, emotion, and setting. You can also describe accent and accompaniment style. After trimming whitespace, 0–1000 characters.",
+            "maxLength": 1000,
+            "examples": [
+              "Warm, calm female narrator, slightly smiling"
+            ]
+          },
+          "variety": {
+            "type": "integer",
+            "title": "Variety",
+            "description": "Advanced only, optional. Integer from `0` to `4`.",
+            "minimum": 0,
+            "maximum": 4,
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4
+            ],
+            "examples": [
+              1
+            ]
+          },
+          "vocalGender": {
+            "type": "string",
+            "title": "Vocal gender",
+            "description": "Advanced only, optional. Vocal gender. Case-insensitive. Do not send `female` / `male`.",
+            "enum": [
+              "f",
+              "m"
+            ],
+            "examples": [
+              "f"
+            ]
+          },
+          "backgroundMusic": {
+            "type": "boolean",
+            "title": "Background music",
+            "description": "Advanced only, optional. Whether to add background music.\n\n- `true`: On\n- `false`: Off",
+            "examples": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "customMode"
+        ]
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "examples": [
+      {
+        "model": "ai-music-api/speech",
+        "callBackUrl": "https://your.domain/callback",
+        "input": {
+          "customMode": false,
+          "prompt": "A short morning news intro about sunny weather"
+        }
+      },
+      {
+        "model": "ai-music-api/speech",
+        "callBackUrl": "https://your.domain/callback",
+        "input": {
+          "customMode": true,
+          "script": "Welcome to today's briefing. The weather is clear and the city is awake.",
+          "tone": "Warm, calm female narrator, slightly smiling",
+          "variety": 1,
+          "vocalGender": "f",
+          "backgroundMusic": true
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

@@ -1,0 +1,197 @@
+{
+  "name": "kie_kling_4_0_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "kling-4-0/image"
+        ],
+        "default": "kling-4-0/image",
+        "description": "The model name used for generation. This endpoint must use `kling-4-0/image`.",
+        "const": "kling-4-0/image"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent.",
+        "example": "https://your-domain.com/api/callback"
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Input parameters for the generation task.",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Text prompt describing the image to generate (required, max 20000 characters).\n- When reference images are provided, mention them as `@image_1`, `@image_2` … in the same order as `image_urls`; mention elements as `@name`. Mentioning an image that was not provided returns a parameter error and the task is not created.\n- To render text in the image, put the text inside quotation marks.",
+            "maxLength": 20000,
+            "example": "A red apple on a white table, studio lighting, photorealistic"
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Reference images (optional, up to 10).\n- Omit for pure text-to-image; provide images for image-to-image and mention them in `prompt` as `@image_1`, `@image_2` … in array order.\n- Must be publicly accessible http/https URLs. Supported formats: jpg, jpeg, png; max 20MB each.",
+            "maxItems": 10,
+            "example": [
+              "https://example.com/reference-1.png"
+            ],
+            "default": []
+          },
+          "elements": {
+            "type": "array",
+            "maxItems": 10,
+            "default": [],
+            "description": "Subjects created for this task only (optional). Mention them in `prompt` as `@name`.\n- `image_urls` and `elements` together cannot exceed 10 items.\n- Mentions use longest match: if both `Hero` and `Hero2` are declared, `@Hero2` matches `Hero2`. An English name followed directly by a letter, digit or underscore is not a match; a Chinese name may be followed directly by Chinese text.\n- Mentioning an undeclared element returns a parameter error and the task is not created.",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "image_urls"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20,
+                  "example": "Hero",
+                  "description": "Name used in the prompt as `@Hero`. 1–20 characters; Chinese, letters, digits and underscore only. Must be unique (case-insensitive). Reserved names (case-insensitive, N is a number) cannot be used: `image_N`, `object_N`."
+                },
+                "image_urls": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 4,
+                  "items": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "example": [
+                    "https://example.com/hero-front.jpg",
+                    "https://example.com/hero-side.jpg"
+                  ],
+                  "description": "2–4 publicly accessible images of the same subject from different angles. The first image is the primary view (front face / main angle). Supported formats: jpg, jpeg, png; max 20MB each."
+                },
+                "tag": {
+                  "type": "string",
+                  "enum": [
+                    "character",
+                    "animal",
+                    "prop",
+                    "costume",
+                    "scene",
+                    "effect",
+                    "others"
+                  ],
+                  "example": "character",
+                  "description": "Subject category. Optional; inferred automatically when omitted."
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "example": "A young man in a red jacket",
+                  "description": "Optional subject description, max 100 characters."
+                }
+              }
+            }
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "default",
+              "series"
+            ],
+            "description": "Generation mode.\n- `default`: standard generation; `count` can be 1–9.\n- `series`: generates a coherent set of images (e.g. the same character from morning to night); `count` is required and can be 2–10.",
+            "example": "default",
+            "default": "default"
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "2k",
+              "4k",
+              "8k"
+            ],
+            "description": "Output resolution. `2k` / `4k` usually return PNG, `8k` returns JPEG — do not hard-code the file extension.",
+            "example": "2k",
+            "default": "2k"
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "9:16",
+              "2:3",
+              "3:4",
+              "1:1",
+              "4:3",
+              "3:2",
+              "16:9",
+              "21:9"
+            ],
+            "description": "Aspect ratio of the output image. `auto` lets the model choose based on the prompt and reference images.",
+            "example": "auto",
+            "default": "auto"
+          },
+          "count": {
+            "type": "integer",
+            "description": "Number of images to generate (integer).\n- `mode=default`: 1–9, defaults to 1.\n- `mode=series`: **required**, 2–10.\nThe result contains one URL per generated image.",
+            "minimum": 1,
+            "maximum": 10,
+            "multipleOf": 1,
+            "example": 1,
+            "default": 1
+          }
+        },
+        "required": [
+          "prompt"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

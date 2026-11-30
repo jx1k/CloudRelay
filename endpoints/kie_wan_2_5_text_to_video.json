@@ -1,0 +1,142 @@
+{
+  "name": "kie_wan_2_5_text_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "wan/2-5-text-to-video"
+        ],
+        "default": "wan/2-5-text-to-video",
+        "description": "The model name used for generation. This field is required.\n\n- This endpoint must use the `wan/2-5-text-to-video` model",
+        "examples": [
+          "wan/2-5-text-to-video"
+        ],
+        "const": "wan/2-5-text-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent.",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the text-to-video task.",
+        "required": [
+          "prompt",
+          "duration",
+          "resolution"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "maxLength": 800,
+            "description": "The text prompt for video generation. Supports Chinese and English. Maximum length: 800 characters.",
+            "examples": [
+              "A dimly lit jazz bar at night, wooden tables glowing under warm pendant lights. Patrons sip drinks and chat quietly while a three-piece band performs on stage. The saxophone player stands under a spotlight, gleaming instrument reflecting the light. No dialogue. Ambient audio: smooth live jazz music with saxophone and piano, clinking glasses, low murmur of audience conversations, occasional burst of laughter from a nearby table. Camera: slow pan across the crowd, then gentle zoom toward the saxophone player's solo, focusing on expressive hand movements."
+            ]
+          },
+          "duration": {
+            "type": "string",
+            "enum": [
+              "5",
+              "10"
+            ],
+            "description": "The duration of the generated video in seconds.\n\n- `5`: 5 seconds\n- `10`: 10 seconds",
+            "examples": [
+              "5"
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1"
+            ],
+            "description": "The aspect ratio of the generated video.\n\n- `16:9`: Landscape\n- `9:16`: Portrait\n- `1:1`: Square",
+            "examples": [
+              "16:9"
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "description": "Required. 720p or 1080p.",
+            "examples": [
+              "1080p"
+            ]
+          },
+          "negative_prompt": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Negative prompt used to describe content to avoid. Maximum length: 500 characters."
+          },
+          "enable_prompt_expansion": {
+            "type": "boolean",
+            "description": "Whether to enable prompt rewriting using LLM. Improves results for short prompts but increases processing time.\n\n- Boolean value: `true` / `false`",
+            "examples": [
+              true
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "description": "Random seed for reproducibility. If omitted, a random seed is chosen."
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        }
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

@@ -1,0 +1,113 @@
+{
+  "name": "kie_grok_imagine_image_2_0_image_edit",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `grok-imagine-image-2-0/image-edit` for this endpoint",
+        "enum": [
+          "grok-imagine-image-2-0/image-edit"
+        ],
+        "default": "grok-imagine-image-2-0/image-edit",
+        "examples": [
+          "grok-imagine-image-2-0/image-edit"
+        ],
+        "const": "grok-imagine-image-2-0/image-edit"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "A text description specifying the desired content or style of the generated image. Up to 8,000 characters.",
+            "type": "string",
+            "maxLength": 8000,
+            "examples": [
+              "Recreate the Titanic movie poster with two adorable anthropomorphic cats in the same romantic pose at the bow of the ship. The male cat is an orange tabby wearing a vest, standing behind a white long-haired female cat in a lace dress, holding her paws as they stretch forward in the wind. Both cats are photorealistic with detailed fur, wind-swept hair, and dramatic sunset lighting (warm golden highlights, cool blue shadows). Background: the Titanic ship at dusk with four smokestacks, glowing deck lights, calm ocean, and orange-pink sunset sky. Center title: “CATANIC” in the same gold metallic serif style as Titanic, same size and position."
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "description": "Specifies the width-to-height ratio of the generated image. Controls the aspect ratio of the output. This field is required.",
+            "enum": [
+              "1:1",
+              "2:3",
+              "3:2",
+              "16:9",
+              "9:16",
+              "auto"
+            ]
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "An array containing up to 5 and at least 1 URL strings pointing to a reference image.",
+            "maxItems": 5,
+            "examples": [
+              [
+                "https://static.aiquickdraw.com/tools/example/1767602105243_0MmMCrwq.png"
+              ]
+            ]
+          }
+        },
+        "required": [
+          "aspect_ratio",
+          "image_urls"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

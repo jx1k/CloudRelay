@@ -1,0 +1,144 @@
+{
+  "name": "kie_ideogram_v3_edit",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "ideogram/v3-edit"
+        ],
+        "default": "ideogram/v3-edit",
+        "description": "The model name used for generation. This field is required.\n\n- This endpoint must use the `ideogram/v3-edit` model",
+        "examples": [
+          "ideogram/v3-edit"
+        ],
+        "const": "ideogram/v3-edit"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent.",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the image editing task.",
+        "required": [
+          "prompt",
+          "image_url",
+          "mask_url"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "maxLength": 5000,
+            "description": "The prompt to fill the masked part of the image. Maximum length: 5000 characters.",
+            "examples": [
+              "A dog wearing a cowboy hat"
+            ]
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The image URL to generate an image from. Needs to match the dimensions of the mask.\n\n- Please provide the URL of the uploaded file, not raw file content\n- Accepted types: `image/jpeg`, `image/png`, `image/webp`\n- Max size: 10.0MB",
+            "examples": [
+              "https://file.aiquickdraw.com/custom-page/akr/section-images/1755076859801ryyol1du.webp"
+            ]
+          },
+          "mask_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The mask URL to inpaint the image. Needs to match the dimensions of the input image.\n\n- Please provide the URL of the uploaded file, not raw file content\n- Accepted types: `image/jpeg`, `image/png`, `image/webp`\n- Max size: 10.0MB",
+            "examples": [
+              "https://file.aiquickdraw.com/custom-page/akr/section-images/1755076871089hx9uonhc.webp"
+            ]
+          },
+          "rendering_speed": {
+            "type": "string",
+            "enum": [
+              "TURBO",
+              "BALANCED",
+              "QUALITY"
+            ],
+            "default": "BALANCED",
+            "description": "The rendering speed to use. Default value: `BALANCED`.\n\n- `TURBO`: Turbo\n- `BALANCED`: Balanced\n- `QUALITY`: Quality",
+            "examples": [
+              "BALANCED"
+            ]
+          },
+          "expand_prompt": {
+            "type": "boolean",
+            "default": true,
+            "description": "Determine if MagicPrompt should be used in generating the request or not. Default value: `true`.\n\n- Boolean value: `true` / `false`",
+            "examples": [
+              true
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "description": "Seed for the random number generator."
+          }
+        },
+        "x--orders": [
+          "prompt",
+          "image_url",
+          "mask_url",
+          "rendering_speed",
+          "expand_prompt",
+          "seed"
+        ],
+        "x--ignore-properties": []
+      }
+    },
+    "x--orders": [
+      "model",
+      "callBackUrl",
+      "input"
+    ],
+    "x--ignore-properties": []
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

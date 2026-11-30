@@ -1,0 +1,152 @@
+{
+  "name": "kie_minimax_h3_image_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The name of the model used for the generation task. Used for MiniMax H3 image-to-video.",
+        "enum": [
+          "minimax-h3/image-to-video"
+        ],
+        "default": "minimax-h3/image-to-video",
+        "const": "minimax-h3/image-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "The callback URL after the task is completed.",
+        "format": "uri"
+      },
+      "input": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "duration"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Video generation prompt, length is between 1 and 7000 characters.",
+            "minLength": 1,
+            "maxLength": 7000,
+            "examples": [
+              "Let the character in the scene turn around naturally and smile, camera slowly pushing forward"
+            ]
+          },
+          "first_frame_url": {
+            "type": "string",
+            "description": "First frame image URL. Note: Either first_frame_url or last_frame_url must be provided. Publicly accessible HTTP(S) URL; supports JPG, JPEG, PNG, WEBP, HEIC, HEIF formats; single image size not exceeding 30 MB, image side length between 256 and 5760 pixels, aspect ratio between 0.4 and 2.5.",
+            "pattern": "^(https?|oss)://",
+            "format": "uri",
+            "examples": [
+              "https://example.com/first-frame.jpg"
+            ]
+          },
+          "last_frame_url": {
+            "type": "string",
+            "description": "Last frame image URL. Note: Either first_frame_url or last_frame_url must be provided. Image restrictions are the same as first_frame_url.",
+            "pattern": "^(https?|oss)://",
+            "format": "uri",
+            "examples": [
+              "https://example.com/last-frame.jpg"
+            ]
+          },
+          "duration": {
+            "type": "integer",
+            "description": "Generated video duration, supporting integer values from 4 to 15 seconds.",
+            "enum": [
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15
+            ],
+            "default": 6,
+            "minimum": 4,
+            "maximum": 15,
+            "examples": [
+              6
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "description": "Video resolution.",
+            "enum": [
+              "768P",
+              "2K"
+            ],
+            "default": "2K"
+          }
+        },
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "examples": [
+      {
+        "model": "minimax-h3/image-to-video",
+        "callBackUrl": "https://example.com/callback",
+        "input": {
+          "prompt": "Let the character in the scene turn around naturally and smile, camera slowly pushing forward",
+          "first_frame_url": "https://example.com/first-frame.jpg",
+          "last_frame_url": "https://example.com/last-frame.jpg",
+          "duration": 6
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

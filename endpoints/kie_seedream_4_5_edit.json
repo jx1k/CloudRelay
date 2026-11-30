@@ -1,0 +1,135 @@
+{
+  "name": "kie_seedream_4_5_edit",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "seedream/4.5-edit"
+        ],
+        "default": "seedream/4.5-edit",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `seedream/4.5-edit` for this endpoint",
+        "examples": [
+          "seedream/4.5-edit"
+        ],
+        "const": "seedream/4.5-edit"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "A text description of the image you want to generate (Max length: 3000 characters)",
+            "type": "string",
+            "maxLength": 3000,
+            "examples": [
+              "Keep the model's pose and the flowing shape of the liquid dress unchanged. Change the clothing material from silver metal to completely transparent clear water (or glass). Through the liquid water, the model's skin details are visible. Lighting changes from reflection to refraction."
+            ]
+          },
+          "image_urls": {
+            "description": "Upload an image file to use as input for the API (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 30.0MB)",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 14,
+            "examples": [
+              [
+                "https://static.aiquickdraw.com/tools/example/1764851484363_ScV1s2aq.webp"
+              ]
+            ]
+          },
+          "aspect_ratio": {
+            "description": "Required. Width-height ratio of the image, determining its visual form.",
+            "type": "string",
+            "enum": [
+              "1:1",
+              "4:3",
+              "3:4",
+              "16:9",
+              "9:16",
+              "2:3",
+              "3:2",
+              "21:9"
+            ],
+            "examples": [
+              "1:1"
+            ]
+          },
+          "quality": {
+            "description": "Required. Basic outputs 2K images, while High outputs 4K images.",
+            "type": "string",
+            "enum": [
+              "basic",
+              "high"
+            ],
+            "examples": [
+              "basic"
+            ]
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "prompt",
+          "image_urls",
+          "aspect_ratio",
+          "quality"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

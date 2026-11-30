@@ -1,0 +1,92 @@
+{
+  "name": "kie_ai_music_api_generate_midi_from_audio",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "result",
+      "type": "object",
+      "path": "data.response.resultObject"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name to use for generation. Required field.",
+        "examples": [
+          "ai-music-api/generate-midi-from-audio"
+        ],
+        "enum": [
+          "ai-music-api/generate-midi-from-audio"
+        ],
+        "const": "ai-music-api/generate-midi-from-audio",
+        "default": "ai-music-api/generate-midi-from-audio"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://example.callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "description": "Task ID from a completed vocal separation. This should be the task_id returned from the Vocal & Instrument Stem Separation endpoint.",
+            "examples": [
+              "5c79****be8e"
+            ]
+          },
+          "audio_id": {
+            "type": "string",
+            "description": "The id of a stem from the separation callback (vocal_removal_info.origin_data[].id). If omitted, MIDI is generated from all stems.",
+            "examples": [
+              "8ca376e7-******-08aaf2c6dd27"
+            ]
+          }
+        },
+        "required": [
+          "task_id"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

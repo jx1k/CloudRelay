@@ -1,0 +1,181 @@
+{
+  "name": "kie_wan_2_2_a14b_speech_to_video_turbo",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "wan/2-2-a14b-speech-to-video-turbo"
+        ],
+        "default": "wan/2-2-a14b-speech-to-video-turbo",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `wan/2-2-a14b-speech-to-video-turbo` for this endpoint",
+        "examples": [
+          "wan/2-2-a14b-speech-to-video-turbo"
+        ],
+        "const": "wan/2-2-a14b-speech-to-video-turbo"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "The text prompt used for video generation (Max length: 5000 characters)",
+            "type": "string",
+            "maxLength": 5000,
+            "examples": [
+              "The lady is talking"
+            ]
+          },
+          "image_url": {
+            "description": "URL of the input image. (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 10.0MB)",
+            "type": "string",
+            "examples": [
+              "https://file.aiquickdraw.com/custom-page/akr/section-images/1756797663082u4pjmcrq.png"
+            ]
+          },
+          "audio_url": {
+            "description": "The URL of the audio file (File URL after upload, not file content; Accepted types: audio/mp3, audio/wav, audio/ogg, audio/m4a, audio/flac, audio/aac, audio/x-ms-wma, audio/mpeg; Max size: 10.0MB)",
+            "type": "string",
+            "examples": [
+              "https://file.aiquickdraw.com/custom-page/akr/section-images/17567977044127d1emlmc.mp3"
+            ]
+          },
+          "num_frames": {
+            "description": "Number of frames to generate. Must be between 40 to 120, (must be multiple of 4) (Min: 40, Max: 120, Step: 4) (step: 4)",
+            "type": "number",
+            "minimum": 40,
+            "maximum": 120,
+            "default": 80,
+            "examples": [
+              80
+            ]
+          },
+          "frames_per_second": {
+            "description": "Frames per second of the generated video. Must be between 4 to 60. (Min: 4, Max: 60, Step: 1) (step: 1)",
+            "type": "number",
+            "minimum": 4,
+            "maximum": 60,
+            "default": 16,
+            "examples": [
+              16
+            ]
+          },
+          "resolution": {
+            "description": "Resolution of the generated video (480p, 580p, or 720p)",
+            "type": "string",
+            "enum": [
+              "480p",
+              "580p",
+              "720p"
+            ],
+            "default": "480p",
+            "examples": [
+              "480p"
+            ]
+          },
+          "negative_prompt": {
+            "description": "Negative prompt for video generation (Max length: 500 characters)",
+            "type": "string",
+            "maxLength": 500,
+            "examples": [
+              ""
+            ]
+          },
+          "seed": {
+            "description": "Optional. Omit for a random seed.",
+            "type": "integer"
+          },
+          "num_inference_steps": {
+            "description": "Number of inference steps for sampling. Higher values give better quality but take longer (Min: 2, Max: 40, Step: 1) (step: 1)",
+            "type": "number",
+            "minimum": 2,
+            "maximum": 40,
+            "default": 27,
+            "examples": [
+              27
+            ]
+          },
+          "guidance_scale": {
+            "description": "Classifier-free guidance scale. Higher values give better adherence to the prompt but may decrease quality (Min: 1, Max: 10, Step: 0.1) (step: 0.1)",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 3.5,
+            "examples": [
+              3.5
+            ]
+          },
+          "shift": {
+            "description": "Shift value for the video. Must be between 1.0 and 10.0 (Min: 1, Max: 10, Step: 0.1) (step: 0.1)",
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 5,
+            "examples": [
+              5
+            ]
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "prompt",
+          "image_url",
+          "audio_url"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

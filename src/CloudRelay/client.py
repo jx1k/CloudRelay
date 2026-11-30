@@ -1,0 +1,349 @@
+"""Schema-driven HTTP client for one generation endpoint."""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+from dataclasses import dataclass
+from typing import Any, Callable, Mapping
+from urllib.parse import quote
+
+import httpx
+from tenacity import Retrying, retry_if_exception, stop_after_attempt, wait_exponential_jitter
+
+from .exceptions import (
+    APIError,
+    ConfigurationError,
+    PollingCancelled,
+    QueueTimeout,
+)
+from .extractors import dig, extract_outputs
+from .spec import EndpointSpec
+
+logger = logging.getLogger(__name__)
+
+RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
+
+
+class _RetryableStatus(Exception):
+    """Internal signal for a retryable HTTP status; becomes APIError after the last attempt."""
+
+    def __init__(self, response: httpx.Response) -> None:
+        self.response = response
+
+
+def _retryable(error: BaseException) -> bool:
+    return isinstance(error, (_RetryableStatus, httpx.TransportError))
+
+
+def _snippet(text: str | None) -> str:
+    return (text or "")[:1000]
+
+
+@dataclass(frozen=True)
+class Job:
+    """A submitted task. Pass it to status() to poll and to result() when it finishes."""
+
+    request_id: str | None
+    status_url: str | None
+    response_url: str | None
+    submitted: Any
+
+
+@dataclass(frozen=True)
+class JobStatus:
+    """One status poll: the raw state value and whether it is terminal."""
+
+    state: Any
+    done: bool
+    failed: bool
+    raw: Any
+
+
+class SchemaAPIClient:
+    """Executes one endpoint. call() blocks; submit(), status(), and result() expose the steps."""
+
+    def __init__(
+        self,
+        spec: EndpointSpec | Mapping[str, Any],
+        api_key: str | None = None,
+        *,
+        timeout: float = 60.0,
+        max_attempts: int = 4,
+        retry_wait: Any = None,
+        http: httpx.Client | None = None,
+    ) -> None:
+        """spec: an EndpointSpec or the raw endpoint JSON object."""
+        self._spec = (
+            spec if isinstance(spec, EndpointSpec) else EndpointSpec.from_dict(spec, source="<spec>")
+        )
+        self._api_key = api_key
+        self._http = http if http is not None else httpx.Client(timeout=timeout)
+        self._owns_http = http is None
+        self._max_attempts = max_attempts
+        self._retry_wait = retry_wait if retry_wait is not None else wait_exponential_jitter(
+            initial=0.5, max=8
+        )
+
+    def __enter__(self) -> "SchemaAPIClient":
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        if self._owns_http:
+            self._http.close()
+
+    def call(
+        self,
+        payload: Mapping[str, Any],
+        should_cancel: Callable[[], bool] | None = None,
+        on_status: Callable[[Any], None] | None = None,
+    ) -> dict[str, Any]:
+        """Submit, poll until finished, and return the normalized result.
+
+        Convenience wrapper around submit(), status(), and result(). Use those three directly
+        when the polling loop belongs to the caller.
+        """
+        job = self.submit(payload)
+        spec = self._spec
+        if spec.execution.mode == "sync":
+            return self._result(None, spec.validate_response(job.submitted))
+
+        execution = spec.execution
+        deadline = time.monotonic() + execution.max_wait_sec
+        last_state = None
+        while True:
+            if should_cancel is not None and should_cancel():
+                raise PollingCancelled(
+                    f"{spec.name}: polling cancelled by the caller", request_id=job.request_id
+                )
+
+            status = self.status(job)
+            if status.state != last_state:
+                logger.debug("%s: task %s is %s", spec.name, job.request_id, status.state)
+                if on_status is not None:
+                    on_status(status.state)
+                last_state = status.state
+
+            if status.done:
+                break
+            if status.failed:
+                raise APIError(
+                    f"{spec.name}: job {job.request_id} ended with status {status.state}",
+                    body=_snippet(json.dumps(status.raw, default=str)),
+                    request_id=job.request_id,
+                )
+
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise QueueTimeout(
+                    f"{spec.name}: job {job.request_id} still {status.state} after "
+                    f"{execution.max_wait_sec}s",
+                    request_id=job.request_id,
+                )
+            time.sleep(min(execution.poll_interval_sec, remaining))
+
+        return self.result(job, status)
+
+    def submit(self, payload: Mapping[str, Any]) -> Job:
+        """Send one request and return the job handle. No polling, no waiting."""
+        spec = self._spec
+        body = spec.validate_request(payload)
+        submitted = self._json(
+            self._send(spec.method, spec.url, headers=self._auth_headers(), body=body)
+        )
+        return self._job(submitted)
+
+    def status(self, job: Job) -> JobStatus:
+        """Check the job once and report its current state."""
+        execution = self._spec.execution
+        if not job.status_url:
+            raise ConfigurationError(f"{self._spec.name}: this job has no status URL")
+        data = self._json(
+            self._send(
+                "GET",
+                job.status_url,
+                headers=self._auth_headers(),
+                request_id=job.request_id,
+            ),
+            job.request_id,
+        )
+        state = dig(data, execution.status_field)
+        if state is None:
+            raise APIError(
+                f"{self._spec.name}: status response has no value at {execution.status_field!r}",
+                body=_snippet(json.dumps(data, default=str)),
+                request_id=job.request_id,
+            )
+        return JobStatus(
+            state=state,
+            done=state in execution.completed_values,
+            failed=state in execution.failed_values,
+            raw=data,
+        )
+
+    def result(self, job: Job, status: JobStatus | None = None) -> dict[str, Any]:
+        """Fetch, validate, and extract the final payload.
+
+        status is required when the spec takes its result from the final status response.
+        """
+        execution = self._spec.execution
+        if execution.response_source == "status":
+            if status is None:
+                raise ConfigurationError(
+                    f"{self._spec.name}: pass the final status to result() for "
+                    "response_source 'status'"
+                )
+            final = status.raw
+        else:
+            if not job.response_url:
+                raise ConfigurationError(f"{self._spec.name}: this job has no response URL")
+            final = self._json(
+                self._send(
+                    "GET",
+                    job.response_url,
+                    headers=self._auth_headers(),
+                    request_id=job.request_id,
+                ),
+                job.request_id,
+            )
+        return self._result(job.request_id, self._spec.validate_response(final))
+
+    def _job(self, submitted: Any) -> Job:
+        spec = self._spec
+        execution = spec.execution
+        request_id = dig(submitted, execution.request_id_path)
+        request_id = None if request_id is None else str(request_id)
+        if execution.mode == "sync":
+            return Job(
+                request_id=None,
+                status_url=None,
+                response_url=None,
+                submitted=submitted,
+            )
+
+        status_url = dig(submitted, execution.status_url_path)
+        if not status_url and execution.status_url_template:
+            if request_id is None:
+                raise APIError(
+                    f"{spec.name}: submit response has no task id at {execution.request_id_path!r}",
+                    body=_snippet(json.dumps(submitted, default=str)),
+                )
+            status_url = execution.status_url_template.format(
+                request_id=quote(request_id, safe="")
+            )
+        if not isinstance(status_url, str) or not status_url:
+            raise APIError(
+                f"{spec.name}: submit response has no value at {execution.status_url_path!r}",
+                body=_snippet(json.dumps(submitted, default=str)),
+                request_id=request_id,
+            )
+        response_url = (
+            _required_url(spec, submitted, execution.response_url_path, request_id)
+            if execution.response_source == "url"
+            else None
+        )
+        return Job(
+            request_id=request_id,
+            status_url=status_url,
+            response_url=response_url,
+            submitted=submitted,
+        )
+
+    def _auth_headers(self) -> dict[str, str]:
+        spec = self._spec
+        if spec.auth is None:
+            return {}
+        key = (self._api_key or "").strip()
+        if not key:
+            raise ConfigurationError(
+                f"{spec.name}: pass api_key= to SchemaAPIClient for an endpoint that needs auth"
+            )
+        return {spec.auth.header: f"{spec.auth.prefix}{key}"}
+
+    def _send(
+        self,
+        method: str,
+        url: str,
+        *,
+        headers: Mapping[str, str],
+        body: Any = None,
+        request_id: str | None = None,
+    ) -> httpx.Response:
+        retrying = Retrying(
+            retry=retry_if_exception(_retryable),
+            stop=stop_after_attempt(self._max_attempts),
+            wait=self._retry_wait,
+            reraise=True,
+        )
+        try:
+            return retrying(self._attempt, method, url, headers, body, request_id)
+        except _RetryableStatus as error:
+            response = error.response
+            raise APIError(
+                f"{method} {url} returned HTTP {response.status_code} after {self._max_attempts} attempts",
+                status=response.status_code,
+                body=_snippet(response.text),
+                request_id=request_id,
+            ) from error
+        except httpx.HTTPError as error:
+            raise APIError(
+                f"{method} {url} failed after {self._max_attempts} attempts: {error}",
+                request_id=request_id,
+            ) from error
+
+    def _attempt(
+        self,
+        method: str,
+        url: str,
+        headers: Mapping[str, str],
+        body: Any,
+        request_id: str | None,
+    ) -> httpx.Response:
+        logger.debug("%s %s", method, url)
+        response = self._http.request(method, url, headers=dict(headers), json=body)
+        if response.status_code in RETRYABLE_STATUS:
+            raise _RetryableStatus(response)
+        if response.status_code >= 400:
+            raise APIError(
+                f"{method} {url} returned HTTP {response.status_code}",
+                status=response.status_code,
+                body=_snippet(response.text),
+                request_id=request_id,
+            )
+        return response
+
+    def _json(self, response: httpx.Response, request_id: str | None = None) -> Any:
+        try:
+            return response.json()
+        except ValueError as error:
+            raise APIError(
+                f"{response.url} returned a non-JSON body",
+                status=response.status_code,
+                body=_snippet(response.text),
+                request_id=request_id,
+            ) from error
+
+    def _result(self, request_id: str | None, raw: Any) -> dict[str, Any]:
+        return {
+            "endpoint": self._spec.name,
+            "request_id": request_id,
+            "outputs": extract_outputs(self._spec.outputs, raw),
+            "raw": raw,
+        }
+
+
+def _required_url(
+    spec: EndpointSpec, data: Any, path: str, request_id: str | None
+) -> str:
+    value = dig(data, path)
+    if not isinstance(value, str) or not value:
+        raise APIError(
+            f"{spec.name}: submit response has no URL at {path!r}",
+            body=_snippet(json.dumps(data, default=str)),
+            request_id=request_id,
+        )
+    return value

@@ -1,0 +1,148 @@
+{
+  "name": "kie_seedream_5_5_text_to_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "seedream/5-5-text-to-image",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `seedream/5-5-text-to-image` for this endpoint",
+        "enum": [
+          "seedream/5-5-text-to-image"
+        ],
+        "examples": [
+          "seedream/5-5-text-to-image"
+        ],
+        "type": "string",
+        "const": "seedream/5-5-text-to-image"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Required. Text prompt, 5–5000 characters.",
+            "minLength": 5,
+            "maxLength": 5000,
+            "examples": [
+              "A premium skincare e-commerce hero image: a glass serum bottle on a pure white display stand under soft light, commercial photorealistic photography"
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "description": "Required. Aspect ratio of the output image.",
+            "enum": [
+              "1:1",
+              "4:3",
+              "3:4",
+              "16:9",
+              "9:16",
+              "2:3",
+              "3:2",
+              "21:9"
+            ],
+            "examples": [
+              "1:1"
+            ]
+          },
+          "size": {
+            "type": "string",
+            "description": "Resolution tier of the output image. Affects the credit cost. Defaults to `2K`.\n\n`3K` outputs about 8 MP at a fixed size per aspect ratio: 1:1 = 2880×2880, 16:9 = 3840×2160, 9:16 = 2160×3840, 4:3 = 3264×2448, 3:4 = 2448×3264, 3:2 = 3504×2336, 2:3 = 2336×3504, 21:9 = 4368×1872. `3K` is the model's official maximum output; at 16:9 it is 3840×2160, which meets the 4K UHD (UHD-1) standard.",
+            "enum": [
+              "1K",
+              "1.5K",
+              "2K",
+              "3K"
+            ],
+            "examples": [
+              "2K"
+            ],
+            "default": "2K"
+          },
+          "output_format": {
+            "type": "string",
+            "description": "Output image format. Defaults to `png`.",
+            "enum": [
+              "png",
+              "jpeg"
+            ],
+            "examples": [
+              "png"
+            ],
+            "default": "png"
+          },
+          "background": {
+            "type": "string",
+            "description": "Background of the output image. Defaults to `auto`.\n\n- `auto`: decided by the model\n- `transparent`: transparent background\n- `opaque`: opaque background\n\n`transparent` is available only when `output_format` is `png`.",
+            "enum": [
+              "auto",
+              "transparent",
+              "opaque"
+            ],
+            "examples": [
+              "auto"
+            ],
+            "default": "auto"
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "prompt",
+          "aspect_ratio"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

@@ -1,0 +1,178 @@
+{
+  "name": "kie_flux1_kontext",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "examples": [
+      {
+        "callBackUrl": "https://your-domain.com/api/callback",
+        "input": {
+          "aspect_ratio": "16:9",
+          "enable_translation": true,
+          "output_format": "jpeg",
+          "prompt": "A serene mountain landscape at sunset with a lake reflecting the orange sky",
+          "prompt_upsampling": false
+        },
+        "model": "flux1-kontext"
+      }
+    ],
+    "properties": {
+      "model": {
+        "default": "flux1-kontext",
+        "description": "Model version to use for generation.",
+        "enum": [
+          "flux1-kontext"
+        ],
+        "type": "string",
+        "const": "flux1-kontext"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive image generation or editing task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when image generation or editing completes\n- Callback includes generated image URLs and task information for both text-to-image and image editing operations\n- Your callback endpoint should accept POST requests with JSON payload containing image results\n- For detailed callback format and implementation guide, see [Image Generation/Editing Callbacks](https://docs.kie.ai/flux-kontext-api/generate-or-edit-image-callbacks)\n- Alternatively, use [Get Task Details](/market/common/get-task-detail) to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "properties": {
+          "prompt": {
+            "description": "Text prompt describing the desired image or edit. Required for both generation and editing modes.\n\n- Should be detailed and specific\n- For image editing, describe the desired changes\n- For image generation, describe the complete scene\n- IMPORTANT: Only English language is supported",
+            "examples": [
+              "A serene mountain landscape at sunset with a lake reflecting the orange sky"
+            ],
+            "type": "string"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "flux-kontext-pro",
+              "flux-kontext-max"
+            ],
+            "default": "flux-kontext-pro",
+            "examples": [
+              "flux-kontext-pro"
+            ],
+            "description": "Model tier: flux-kontext-pro (default) or flux-kontext-max (higher quality, higher price)."
+          },
+          "enable_translation": {
+            "description": "Whether to enable automatic translation feature.\n\n- Since prompt only supports English, when this parameter is true, the system will automatically translate non-English prompts to English\n- If your prompt is already in English, you can set this to false\n- Default value: true",
+            "examples": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "upload_cn": {
+            "description": "(Optional) Specifies the server region for image upload. Set to true to use servers in China, false to use non-China servers. Choose based on your geographical location for optimal upload speeds.",
+            "examples": [
+              false
+            ],
+            "type": "boolean"
+          },
+          "input_image": {
+            "description": "URL of the input image for editing mode. Required when editing an existing image.\n\n- Must be a valid image URL\n- Image must be accessible to the API server",
+            "examples": [
+              "https://example.com/input-image.jpg"
+            ],
+            "format": "uri",
+            "type": "string"
+          },
+          "aspect_ratio": {
+            "description": "Output image aspect ratio. You Applicable in both text-to-image generation and image editing modes.\n\nFor **text-to-image generation** , the output image will follow the specified aspect ratio.\n\nFor **image editing** , if aspect_ratio is provided, the edited image will follow that ratio. If not provided, the image will retain its original aspect ratio.\n\nSupported Aspect Ratios:\n\n| Ratio | Format Type | Common Use Cases |\n|-------|-------------|-----------------|\n| 21:9  | Ultra-wide  | Cinematic displays, panoramic views |\n| 16:9  | Widescreen  | HD video, desktop wallpapers |\n| 4:3   | Standard    | Traditional displays, presentations |\n| 1:1   | Square      | Social media posts, profile pictures |\n| 3:4   | Portrait    | Magazine layouts, portrait photos |\n| 9:16  | Mobile Portrait | Smartphone wallpapers, stories |\n\nSet this field explicitly to get a specific ratio.",
+            "enum": [
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "type": "string"
+          },
+          "output_format": {
+            "default": "jpeg",
+            "description": "Output image format.",
+            "enum": [
+              "jpeg",
+              "png"
+            ],
+            "type": "string"
+          },
+          "prompt_upsampling": {
+            "default": false,
+            "description": "- If true, performs upsampling on the prompt\n- May increase processing time",
+            "type": "boolean"
+          },
+          "safety_tolerance": {
+            "default": 2,
+            "description": "**For Image Generation Mode:**\nModeration level for inputs and outputs. Value ranges from 0 (most strict) to 6 (more permissive).\n\n**For Image Editing Mode:**\nModeration level for inputs and outputs. Value ranges from 0 (most strict) to 2 (balanced).\n\nDefault: 2",
+            "enum": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6
+            ],
+            "examples": [
+              2
+            ],
+            "type": "integer"
+          },
+          "watermark": {
+            "description": "Watermark identifier to add to the generated image.\n\n- Optional\n- If provided, a watermark will be added to the output image",
+            "examples": [
+              "your-watermark-id"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

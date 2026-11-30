@@ -1,0 +1,109 @@
+{
+  "name": "kie_hailuo_02_text_to_video_standard",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "hailuo/02-text-to-video-standard"
+        ],
+        "default": "hailuo/02-text-to-video-standard",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `hailuo/02-text-to-video-standard` for this endpoint",
+        "examples": [
+          "hailuo/02-text-to-video-standard"
+        ],
+        "const": "hailuo/02-text-to-video-standard"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "Text description for video generation (Max length: 1500 characters)",
+            "type": "string",
+            "maxLength": 1500,
+            "examples": [
+              "A llama and a raccoon battle it out in an intense table tennis match, inside a roaring Olympic stadium. Slow-mo, wild angles, full comedy mode."
+            ]
+          },
+          "duration": {
+            "description": "Required. Video duration in seconds: 6 or 10.",
+            "type": "string",
+            "enum": [
+              "6",
+              "10"
+            ],
+            "examples": [
+              "6"
+            ]
+          },
+          "prompt_optimizer": {
+            "description": "Whether to use the model's prompt optimizer (Boolean value (true/false))",
+            "type": "boolean",
+            "examples": [
+              true
+            ]
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "prompt",
+          "duration"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

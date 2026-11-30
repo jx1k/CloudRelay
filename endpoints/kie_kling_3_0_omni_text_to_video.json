@@ -1,0 +1,302 @@
+{
+  "name": "kie_kling_3_0_omni_text_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "kling-3.0-omni/text-to-video"
+        ],
+        "default": "kling-3.0-omni/text-to-video",
+        "description": "The name of the model used to generate the task. This field is required.\n\n- This endpoint requires the `kling-3.0-omni/text-to-video` model",
+        "examples": [
+          "kling-3.0-omni/text-to-video"
+        ],
+        "const": "kling-3.0-omni/text-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameter configuration for the generation task. Rules: (1) customize_multi_shots and prefer_multi_shots cannot both be true; (2) customize_multi_shots = true requires 1–6 multi_prompt shots (each 1–12 s, total ≤ 15 s); (3) otherwise omit multi_prompt.",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Text description of the video. It must not be empty after leading and trailing whitespace is removed, and must not exceed 3,072 characters.",
+            "minLength": 1,
+            "maxLength": 3072
+          },
+          "customize_multi_shots": {
+            "type": "boolean",
+            "description": "Optional, default false. Set true for custom multi-shot (multi_prompt required).",
+            "default": false,
+            "examples": [
+              true
+            ]
+          },
+          "prefer_multi_shots": {
+            "type": "boolean",
+            "description": "Whether to enable intelligent shot planning. This field is mutually exclusive with `customize_multi_shots`.\n\nBoth fields may be `false`, but they cannot both be `true`.",
+            "examples": [
+              true
+            ]
+          },
+          "multi_prompt": {
+            "type": "array",
+            "description": "List of custom shots. When `customize_multi_shots` is `true`, this field is required, must not be empty, and supports up to 6 shots. When `customize_multi_shots` is `false`, it must be an empty array or omitted.",
+            "maxItems": 6,
+            "default": [],
+            "items": {
+              "type": "object",
+              "required": [
+                "prompt",
+                "duration"
+              ],
+              "properties": {
+                "prompt": {
+                  "type": "string",
+                  "description": "Video description for the current shot. Maximum length: 512 characters.",
+                  "minLength": 1,
+                  "maxLength": 512,
+                  "examples": [
+                    "A wide shot of the fox entering the snowy forest."
+                  ]
+                },
+                "duration": {
+                  "type": "integer",
+                  "description": "Duration of this shot in seconds, 1–12. The sum of all shots must not exceed 15.",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "examples": [
+                    2
+                  ]
+                }
+              }
+            },
+            "examples": [
+              [
+                {
+                  "prompt": "A wide shot of the fox entering the snowy forest.",
+                  "duration": 2
+                },
+                {
+                  "prompt": "A cinematic close-up of the fox looking toward the sunrise.",
+                  "duration": 3
+                }
+              ]
+            ]
+          },
+          "elements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "description",
+                "element_input_urls"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Subject name. It must be unique within the same request and can be referenced in the `prompt` field using `@name`.",
+                  "minLength": 1,
+                  "examples": [
+                    "element_dog"
+                  ]
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Text description of the subject asset.",
+                  "minLength": 1,
+                  "examples": [
+                    "A happy golden retriever"
+                  ]
+                },
+                "element_input_urls": {
+                  "type": "array",
+                  "description": "List of image URLs for a multi-image subject (provide 2 to 4 images), or a video URL for a video character subject (provide exactly 1 video). Images and videos cannot be mixed. HTTP, HTTPS, and OSS URLs are supported.",
+                  "minItems": 1,
+                  "maxItems": 4,
+                  "items": {
+                    "type": "string",
+                    "format": "uri",
+                    "pattern": "^(https?|oss)://"
+                  },
+                  "examples": [
+                    [
+                      "https://example.com/dog-front.png",
+                      "https://example.com/dog-side.png"
+                    ]
+                  ]
+                },
+                "element_input_audio_urls": {
+                  "type": "array",
+                  "description": "Optional list of subject audio asset URLs. HTTP, HTTPS, and OSS URLs are supported.",
+                  "default": [],
+                  "items": {
+                    "type": "string",
+                    "format": "uri",
+                    "pattern": "^(https?|oss)://"
+                  },
+                  "examples": [
+                    []
+                  ]
+                }
+              }
+            },
+            "description": "List of one-time subject assets. The default is an empty array.\nWhen using only multi-image subjects, up to 7 subjects can be uploaded.\nWhen using only video character subjects, the number of video character subjects must not exceed 3.\nWhen using both video character and multi-image subjects, the number of video character subjects must not exceed 3, and the number of multi-image subjects must not exceed 4.",
+            "default": []
+          },
+          "audio": {
+            "type": "boolean",
+            "description": "Whether to add audio to the generated video. `true` enables audio; `false` disables audio.",
+            "default": false,
+            "examples": [
+              false
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "description": "Resolution of the generated video. Available values are `720p` (outputs a 720p video), `1080p` (outputs a 1080p video), and `4k` (outputs a 4K video).",
+            "enum": [
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "default": "720p",
+            "examples": [
+              "720p"
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "description": "Aspect ratio of the generated video. Supported values are `16:9`, `9:16`, and `1:1`.",
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1"
+            ],
+            "default": "16:9",
+            "examples": [
+              "16:9"
+            ]
+          },
+          "duration": {
+            "type": "integer",
+            "description": "Total video duration in seconds. The supported range is 3 to 15 seconds, and the default is 5 seconds.",
+            "enum": [
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15
+            ],
+            "default": 5,
+            "minimum": 3,
+            "maximum": 15,
+            "examples": [
+              5
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "string"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      }
+    },
+    "examples": [
+      {
+        "model": "kling-3.0-omni/text-to-video",
+        "callBackUrl": "https://your-domain.com/api/callback",
+        "input": {
+          "prompt": "A wide shot of the fox entering the snowy forest.",
+          "customize_multi_shots": true,
+          "multi_prompt": [
+            {
+              "prompt": "A wide shot of the fox entering the snowy forest.",
+              "duration": 2
+            },
+            {
+              "prompt": "A cinematic close-up of the fox looking toward the sunrise.",
+              "duration": 3
+            }
+          ],
+          "audio": false,
+          "resolution": "720p",
+          "aspect_ratio": "16:9",
+          "duration": 5
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

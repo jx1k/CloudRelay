@@ -1,0 +1,158 @@
+{
+  "name": "kie_ideogram_v3_text_to_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "callBackUrl": {
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent.",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task.",
+        "properties": {
+          "expand_prompt": {
+            "description": "Determines whether MagicPrompt should be used to enhance the generation request.\n\n- Boolean value: `true` / `false`",
+            "examples": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "image_size": {
+            "description": "The resolution of the generated image.\n\n- `square`: Square\n- `square_hd`: Square HD\n- `portrait_4_3`: Portrait 3:4\n- `portrait_16_9`: Portrait 9:16\n- `landscape_4_3`: Landscape 4:3\n- `landscape_16_9`: Landscape 16:9",
+            "enum": [
+              "square",
+              "square_hd",
+              "portrait_4_3",
+              "portrait_16_9",
+              "landscape_4_3",
+              "landscape_16_9"
+            ],
+            "examples": [
+              "square_hd"
+            ],
+            "type": "string"
+          },
+          "negative_prompt": {
+            "description": "Description of what to exclude from the generated image. If the positive prompt conflicts with the negative prompt, the positive prompt takes precedence. Maximum length: 5000 characters.",
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "prompt": {
+            "description": "Description of the image to generate. Maximum length: 5000 characters.",
+            "examples": [
+              "A cinematic photograph of a tranquil lakeside at twilight, viewed from a slight elevation. In the center, a cluster of softly glowing reeds and water lilies emit a gentle golden light, their reflections shimmering on the calm surface. The elegant neon-style white text 'Kie.ai' hovers just above the water, subtly illuminated and harmonizing with the natural glow. Surrounding willows and drifting mist frame the scene, creating a serene yet magical atmosphere, with warm highlights contrasting against the cool blues of the evening sky."
+            ],
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "rendering_speed": {
+            "description": "The rendering speed to use.\n\n- `TURBO`: Turbo\n- `BALANCED`: Balanced\n- `QUALITY`: Quality",
+            "enum": [
+              "TURBO",
+              "BALANCED",
+              "QUALITY"
+            ],
+            "examples": [
+              "BALANCED"
+            ],
+            "type": "string"
+          },
+          "seed": {
+            "description": "Seed for the random number generator.",
+            "type": "integer"
+          },
+          "style": {
+            "description": "The style type to generate with.\n\n- `AUTO`: Auto\n- `GENERAL`: General\n- `REALISTIC`: Realistic\n- `DESIGN`: Design",
+            "enum": [
+              "AUTO",
+              "GENERAL",
+              "REALISTIC",
+              "DESIGN"
+            ],
+            "examples": [
+              "AUTO"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object",
+        "x--orders": [
+          "expand_prompt",
+          "image_size",
+          "negative_prompt",
+          "prompt",
+          "rendering_speed",
+          "seed",
+          "style"
+        ],
+        "x--ignore-properties": []
+      },
+      "model": {
+        "default": "ideogram/v3-text-to-image",
+        "description": "The model name used for generation. This field is required.\n\n- This endpoint must use the `ideogram/v3-text-to-image` model",
+        "enum": [
+          "ideogram/v3-text-to-image"
+        ],
+        "examples": [
+          "ideogram/v3-text-to-image"
+        ],
+        "type": "string",
+        "const": "ideogram/v3-text-to-image"
+      }
+    },
+    "required": [
+      "input",
+      "model"
+    ],
+    "type": "object",
+    "x--orders": [
+      "callBackUrl",
+      "input",
+      "model"
+    ],
+    "x--ignore-properties": []
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

@@ -1,0 +1,169 @@
+{
+  "name": "kie_qwen_text_to_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "qwen/text-to-image",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `qwen/text-to-image` for this endpoint",
+        "enum": [
+          "qwen/text-to-image"
+        ],
+        "examples": [
+          "qwen/text-to-image"
+        ],
+        "type": "string",
+        "const": "qwen/text-to-image"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "The prompt to generate the image with (Max length: 5000 characters)",
+            "examples": [
+              "A rainy nighttime city poster illuminated by neon lights."
+            ],
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "image_size": {
+            "description": "The size of the generated image. Set this field explicitly.",
+            "enum": [
+              "square",
+              "square_hd",
+              "portrait_4_3",
+              "portrait_16_9",
+              "landscape_4_3",
+              "landscape_16_9"
+            ],
+            "examples": [
+              "square_hd"
+            ],
+            "type": "string"
+          },
+          "num_inference_steps": {
+            "default": 30,
+            "description": "The number of inference steps to perform (Min: 2, Max: 250, Step: 1) (step: 1)",
+            "examples": [
+              30
+            ],
+            "maximum": 250,
+            "minimum": 2,
+            "type": "number"
+          },
+          "seed": {
+            "description": "The same seed and the same prompt given to the same version of the model will output the same image every time",
+            "type": "integer"
+          },
+          "guidance_scale": {
+            "default": 2.5,
+            "description": "The CFG (Classifier Free Guidance) scale is a measure of how close you want the model to stick to your prompt when looking for a related image to show you (Min: 0, Max: 20, Step: 0.1) (step: 0.1)",
+            "examples": [
+              2.5
+            ],
+            "maximum": 20,
+            "minimum": 0,
+            "type": "number"
+          },
+          "enable_safety_checker": {
+            "description": "The safety checker is always enabled in Playground. It can only be disabled by setting false through the API. (Boolean value (true/false))",
+            "examples": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "output_format": {
+            "default": "png",
+            "description": "The format of the generated image",
+            "enum": [
+              "png",
+              "jpeg"
+            ],
+            "examples": [
+              "png"
+            ],
+            "type": "string"
+          },
+          "negative_prompt": {
+            "description": "The negative prompt for the generation (Max length: 500 characters)",
+            "examples": [
+              " "
+            ],
+            "maxLength": 500,
+            "type": "string"
+          },
+          "acceleration": {
+            "default": "none",
+            "description": "Acceleration level for image generation. Options: 'none', 'regular', 'high'. Higher acceleration increases speed. 'regular' balances speed and quality. 'high' is recommended for images without text",
+            "enum": [
+              "none",
+              "regular",
+              "high"
+            ],
+            "examples": [
+              "none"
+            ],
+            "type": "string"
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

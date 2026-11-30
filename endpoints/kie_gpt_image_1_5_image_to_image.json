@@ -1,0 +1,125 @@
+{
+  "name": "kie_gpt_image_1_5_image_to_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "gpt-image/1.5-image-to-image",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `gpt-image/1.5-image-to-image` for this endpoint",
+        "enum": [
+          "gpt-image/1.5-image-to-image"
+        ],
+        "examples": [
+          "gpt-image/1.5-image-to-image"
+        ],
+        "type": "string",
+        "const": "gpt-image/1.5-image-to-image"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "input_urls": {
+            "description": "Upload an image file to use as input for the API (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 10.0MB)",
+            "examples": [
+              [
+                "https://static.aiquickdraw.com/tools/example/1765962794374_GhtqB9oX.webp"
+              ]
+            ],
+            "items": {
+              "format": "uri",
+              "type": "string"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "prompt": {
+            "description": "A text description of the image you want to generate",
+            "examples": [
+              "Edit the image to dress the woman using the provided clothing images. Preserve her exact likeness, expression, hairstyle, and proportions. Replace only the clothing, fitting the garments naturally to her existing pose and body geometry with realistic fabric behavior. Match lighting, shadows, and color temperature to the original photo so the outfit integrates photorealistically, without looking pasted on."
+            ],
+            "type": "string"
+          },
+          "aspect_ratio": {
+            "description": "Required. Width-height ratio of the image, determining its visual form.",
+            "enum": [
+              "1:1",
+              "2:3",
+              "3:2"
+            ],
+            "examples": [
+              "3:2"
+            ],
+            "type": "string"
+          },
+          "quality": {
+            "description": "Required. Quality: medium=balanced, high=slow/detailed.",
+            "enum": [
+              "medium",
+              "high"
+            ],
+            "examples": [
+              "medium"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "input_urls",
+          "prompt",
+          "aspect_ratio",
+          "quality"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

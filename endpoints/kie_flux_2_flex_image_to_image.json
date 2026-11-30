@@ -1,0 +1,136 @@
+{
+  "name": "kie_flux_2_flex_image_to_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "flux-2/flex-image-to-image"
+        ],
+        "default": "flux-2/flex-image-to-image",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `flux-2/flex-image-to-image` for this endpoint",
+        "examples": [
+          "flux-2/flex-image-to-image"
+        ],
+        "const": "flux-2/flex-image-to-image"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "input_urls": {
+            "description": "Input reference images (1-8 images). (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 10.0MB)",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 8,
+            "examples": [
+              [
+                "https://static.aiquickdraw.com/tools/example/1764235158281_tABmx723.png",
+                "https://static.aiquickdraw.com/tools/example/1764235165079_8fIR5MEF.png"
+              ]
+            ]
+          },
+          "prompt": {
+            "description": " Must be between 3 and 5000 characters. (Max length: 5000 characters)",
+            "type": "string",
+            "maxLength": 5000,
+            "examples": [
+              "Replace the can in image 2 with the can from image 1"
+            ]
+          },
+          "aspect_ratio": {
+            "description": "Required. Aspect ratio for the generated image. Select 'auto' to match the first input image ratio (requires input image).",
+            "type": "string",
+            "enum": [
+              "1:1",
+              "4:3",
+              "3:4",
+              "16:9",
+              "9:16",
+              "3:2",
+              "2:3",
+              "auto"
+            ],
+            "examples": [
+              "1:1"
+            ]
+          },
+          "resolution": {
+            "description": "Required. Output image resolution.",
+            "type": "string",
+            "enum": [
+              "1K",
+              "2K"
+            ],
+            "examples": [
+              "1K"
+            ]
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "input_urls",
+          "prompt",
+          "aspect_ratio",
+          "resolution"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

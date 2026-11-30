@@ -1,0 +1,119 @@
+{
+  "name": "kie_omnihuman_1_5",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "omnihuman-1-5"
+        ],
+        "default": "omnihuman-1-5",
+        "description": "The model name used for generation. This field is required.\n\n- This endpoint must use the `omnihuman-1-5` model",
+        "examples": [
+          "omnihuman-1-5"
+        ],
+        "const": "omnihuman-1-5"
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the audio-driven portrait animation task.",
+        "required": [
+          "image_url",
+          "audio_url"
+        ],
+        "properties": {
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Portrait image URL. Supports any aspect ratio with subjects including people, pets, anime, etc. Accepted file types: image/jpeg, image/png, image/webp. Max file size: 10MB."
+          },
+          "mask_url": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 5,
+            "description": "Optional mask image URL(s). To have a specific subject in the image speak, use 'Subject Detection' to get the corresponding mask image and pass it as input. Accepted file types: image/jpeg, image/png, image/webp. Max file size: 10MB. Multiple file upload is supported, up to 5 files."
+          },
+          "audio_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Audio URL. Duration must be less than 60 seconds (recommended 15 seconds or less; exceeding this will cause quality degradation). Accepted file types: audio/mpeg, audio/wav, audio/x-wav, audio/aac, audio/ogg, audio/mp4. Max file size: 10MB."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Optional. Supported languages: Chinese, English, Japanese, Korean, Spanish, Indonesian. Up to 300 characters.",
+            "maxLength": 300
+          },
+          "output_resolution": {
+            "type": "string",
+            "enum": [
+              "720",
+              "1080"
+            ],
+            "default": "1080",
+            "description": "Output video resolution.\n\n- `720`: 720P\n- `1080`: 1080P (default)\n\nThe output keeps the aspect ratio of the input image; 720 and 1080 are resolution tiers, not exact heights. The output is an MP4 as long as the audio."
+          },
+          "pe_fast_mode": {
+            "type": "boolean",
+            "default": false,
+            "description": "Fast mode. Sacrifices some quality to speed up generation. Default value: `false`."
+          },
+          "seed": {
+            "type": "integer",
+            "default": -1,
+            "description": "Random seed. Default is `-1` (random). When using the same positive integer and keeping all other parameters identical, the result will be highly consistent."
+          }
+        }
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "Callback URL. Once the task is fully completed, kie will send the result to the business webhook URL. To verify callbacks, see [Webhook Verification Guide](/common-api/webhook-verification)."
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

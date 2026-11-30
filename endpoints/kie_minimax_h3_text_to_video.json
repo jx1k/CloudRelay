@@ -1,0 +1,138 @@
+{
+  "name": "kie_minimax_h3_text_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The name of the model used for the generation task. Used for MiniMax H3 text-to-video.",
+        "enum": [
+          "minimax-h3/text-to-video"
+        ],
+        "default": "minimax-h3/text-to-video",
+        "const": "minimax-h3/text-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "The callback URL after the task is completed.",
+        "format": "uri"
+      },
+      "input": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "aspect_ratio",
+          "duration"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Video generation prompt, length is between 1 and 7000 characters.",
+            "minLength": 1,
+            "maxLength": 7000,
+            "examples": [
+              "A cat walking slowly on the beach at sunset, cinematic shot, waves gently lapping the shore"
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "description": "Video aspect ratio. Required for text-to-video, adaptive is not supported.",
+            "enum": [
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ]
+          },
+          "duration": {
+            "type": "integer",
+            "description": "Generated video duration, supports integer values from 4 to 15 seconds.",
+            "enum": [
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11,
+              12,
+              13,
+              14,
+              15
+            ],
+            "default": 6,
+            "minimum": 4,
+            "maximum": 15,
+            "examples": [
+              6
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "description": "Video resolution.",
+            "enum": [
+              "768P",
+              "2K"
+            ],
+            "default": "2K"
+          }
+        }
+      }
+    },
+    "examples": [
+      {
+        "model": "minimax-h3/text-to-video",
+        "callBackUrl": "https://example.com/callback",
+        "input": {
+          "prompt": "A cat walking slowly on the beach at sunset, cinematic shot",
+          "aspect_ratio": "16:9",
+          "duration": 6
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

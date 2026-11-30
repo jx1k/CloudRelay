@@ -1,0 +1,127 @@
+{
+  "name": "kie_runway",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "Model version to use for generation.",
+        "default": "runway",
+        "examples": [
+          "runway"
+        ],
+        "enum": [
+          "runway"
+        ],
+        "const": "runway"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "The URL to receive AI video generation task completion updates. Required for all video generation requests.\n\n- System will POST task status and results to this URL when video generation completes\n- Callback includes generated video URLs, cover images, and task information\n- Your callback endpoint should accept POST requests with JSON payload containing video results\n- For detailed callback format and implementation guide, see [Video Generation Callbacks](https://docs.kie.ai/runway-api/generate-ai-video-callbacks)\n- Alternatively, poll Get Task Details (/market/common/get-task-detail).\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://api.example.com/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "duration",
+          "quality"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Descriptive text that guides the AI video generation. Be specific about subject, action, style, and setting. When used with an image, describes how to animate or modify the image content. Maximum length is 1800 characters.",
+            "examples": [
+              "A fluffy orange cat dancing energetically in a colorful room with disco lights"
+            ]
+          },
+          "image_url": {
+            "type": "string",
+            "description": "Optional reference image URL to base the video on. When provided, the AI will create a video animating or extending this image.",
+            "examples": [
+              "https://example.com/cat-image.jpg"
+            ]
+          },
+          "duration": {
+            "type": "number",
+            "description": "Video duration, optional values are 5 or 10. If 10-second video is selected, 1080p resolution cannot be used",
+            "examples": [
+              "5"
+            ]
+          },
+          "quality": {
+            "type": "string",
+            "description": "Video resolution, optional values are 720p or 1080p. If 1080p is selected, 10-second video cannot be generated",
+            "examples": [
+              "720p"
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "enum": [
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "description": "Video aspect ratio parameter. **Required parameter for text-to-video generation requests. This parameter is invalid when image_url is passed, and the aspect ratio will ultimately be determined by the provided image.**",
+            "examples": [
+              "9:16"
+            ]
+          },
+          "watermark": {
+            "type": "string",
+            "description": "Video watermark text content. An empty string indicates no watermark, while a non-empty string will display the specified text as a watermark in the bottom right corner of the video.",
+            "examples": [
+              "kie.ai"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

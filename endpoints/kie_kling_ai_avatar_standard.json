@@ -1,0 +1,102 @@
+{
+  "name": "kie_kling_ai_avatar_standard",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "kling/ai-avatar-standard"
+        ],
+        "default": "kling/ai-avatar-standard",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `kling/ai-avatar-standard` for this endpoint",
+        "examples": [
+          "kling/ai-avatar-standard"
+        ],
+        "const": "kling/ai-avatar-standard"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "image_url": {
+            "description": "The URL of the image to use as your avatar (File URL after upload, not file content; Accepted types: image/jpeg, image/png; Max size: 10.0MB)",
+            "type": "string",
+            "examples": [
+              "https://file.aiquickdraw.com/custom-page/akr/section-images/17579268936223zs9l3dt.png"
+            ]
+          },
+          "audio_url": {
+            "description": "The URL of the audio file (must be the URL of the uploaded file, not the file content; supported formats: audio/mpeg, audio/wav, audio/x-wav, audio/aac, audio/mp4, audio/ogg; audio size is limited to 100M, and the duration cannot exceed 5 minutes)",
+            "type": "string",
+            "examples": [
+              "https://file.aiquickdraw.com/custom-page/akr/section-images/17579258340109gghun47.mp3"
+            ]
+          },
+          "prompt": {
+            "description": "Required, non-empty. Describe the avatar's expression, movement and camera; the speech comes from audio_url. Up to 5,000 characters.",
+            "type": "string",
+            "maxLength": 5000,
+            "examples": [
+              "A young woman speaking into a podcast microphone with natural expressions"
+            ]
+          }
+        },
+        "required": [
+          "image_url",
+          "audio_url",
+          "prompt"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

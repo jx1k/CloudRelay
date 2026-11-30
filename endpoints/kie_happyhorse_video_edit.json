@@ -1,0 +1,131 @@
+{
+  "name": "kie_happyhorse_video_edit",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `happyhorse/video-edit` for this endpoint",
+        "enum": [
+          "happyhorse/video-edit"
+        ],
+        "default": "happyhorse/video-edit",
+        "examples": [
+          "happyhorse/video-edit"
+        ],
+        "const": "happyhorse/video-edit"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Required edit instruction describing the intended change (e.g., style transfer / local replacement). Up to 5,000 characters.",
+            "maxLength": 5000,
+            "examples": [
+              "Make the horse-headed humanoid character in the video wear the striped sweater from the image"
+            ]
+          },
+          "video_url": {
+            "type": "string",
+            "description": "URL of the input video (one video).\nVideo requirements:\nFormat: MP4, MOV (H.264 encoding recommended).\nDuration: 3–60 seconds.\nResolution: the longer side must not exceed 2,160 px; the shorter side must be at least 320 px.\nAspect ratio: 1:2.5–2.5:1.\nFile size: up to 100 MB.\nFrame rate: greater than 8 fps."
+          },
+          "reference_image": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional reference image URL list (0–5).\nImage requirements:\nFormat: JPEG, JPG, PNG, WEBP.\nResolution: both width and height must be at least 300 px.\nAspect ratio: 1:2.5–2.5:1.\nFile size: up to 10 MB.",
+            "maxItems": 5,
+            "minItems": 0
+          },
+          "resolution": {
+            "type": "string",
+            "description": "Output video resolution: 720p or 1080p (default).",
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "default": "1080p",
+            "examples": [
+              "1080p"
+            ]
+          },
+          "audio_setting": {
+            "type": "string",
+            "description": "Audio handling: auto lets the model handle audio; origin keeps the input video's original audio where possible.",
+            "enum": [
+              "auto",
+              "origin"
+            ],
+            "default": "auto",
+            "examples": [
+              "auto"
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "description": "Random seed for reproducibility.",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "required": [
+          "prompt",
+          "video_url"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

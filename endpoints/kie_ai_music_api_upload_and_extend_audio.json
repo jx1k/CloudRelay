@@ -1,0 +1,225 @@
+{
+  "name": "kie_ai_music_api_upload_and_extend_audio",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "audio",
+      "type": "audio_url",
+      "path": "data.response.data[*].audio_url"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name to use for generation. Required field.",
+        "examples": [
+          "ai-music-api/upload-and-extend-audio"
+        ],
+        "enum": [
+          "ai-music-api/upload-and-extend-audio"
+        ],
+        "const": "ai-music-api/upload-and-extend-audio",
+        "default": "ai-music-api/upload-and-extend-audio"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, poll GET /api/v1/jobs/recordInfo?taskId=... (see [Get Task Details](/market/common/get-task-detail)). For Suno audio tasks the tracks are in data.response.data[] (audio_url, stream_audio_url, image_url, id, duration).\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://api.example.com/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "upload_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The URL of the source audio file to extend. Required. Source audio (`upload_url`) is enough to generate. Ensure the uploaded audio does not exceed 8 minutes in length.",
+            "examples": [
+              "https://storage.example.com/upload"
+            ]
+          },
+          "instrumental": {
+            "type": "boolean",
+            "description": "Determines whether the audio is instrumental (without lyrics). Optional; defaults to `false`.\n- If `true`: generate instrumental music (no vocals). Do not pass `lyrics`, `prompt`, or `vocal_gender`.\n- If `false`: use `lyrics` as lyrics (fall back to `prompt` if `lyrics` is not provided).",
+            "examples": [
+              true
+            ],
+            "default": false
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Lyrics for the extended audio. Optional.\n- Used as lyrics only when `lyrics` is not provided. If `lyrics` is present, `prompt` is not used as lyrics.\n- V6, V6_MINI, and V6_WILD: Maximum 5000 characters.\n- Not required. Source audio (`upload_url`) is enough to generate.\n- Do not pass this parameter when `instrumental` is `true`.",
+            "examples": [
+              "Extend the music with more relaxing notes"
+            ],
+            "maxLength": 5000
+          },
+          "style": {
+            "type": "string",
+            "description": "Music style, e.g., Jazz, Classical, Electronic. Optional.\n- Not required. Source audio (`upload_url`) is enough to generate.\n- Character limits by model:\n- **V6, V6_MINI & V6_WILD**: Maximum 1000 characters\n- **V5_5 & V5** (Discontinued): Maximum 1000 characters\n- **V4_5PLUS & V4_5** (Discontinued): Maximum 1000 characters\n- **V4_5ALL** (Discontinued): Maximum 1000 characters\n- **V4** (Discontinued): Maximum 200 characters",
+            "examples": [
+              "Classical"
+            ],
+            "maxLength": 1000
+          },
+          "title": {
+            "type": "string",
+            "description": "Music title. Optional.\n- Maximum 100 characters.\n- Displayed in player interfaces and filenames.",
+            "examples": [
+              "Peaceful Piano Extended"
+            ],
+            "maxLength": 100
+          },
+          "continue_at": {
+            "type": "number",
+            "description": "The time point (in seconds) from which to start extending the music.\n- Value range: greater than 0 and less than the total duration of the uploaded audio.\n- Specifies the position in the original track where the extension should begin.",
+            "examples": [
+              60
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "Required. Use V6, V6_MINI or V6_WILD.\n- **`V6_WILD`**: Pushes creative boundaries for bolder, more distinctive musical expression.\n- **`V6_MINI`**: Lightweight and fast, balancing quality and speed for effortless creation.\n- **`V6`**: Greater musical expression with more natural vocals and richer details.",
+            "enum": [
+              "V4",
+              "V4_5",
+              "V4_5PLUS",
+              "V4_5ALL",
+              "V5",
+              "V5_5",
+              "V6",
+              "V6_WILD",
+              "V6_MINI"
+            ],
+            "examples": [
+              "V6"
+            ]
+          },
+          "negative_tags": {
+            "type": "string",
+            "description": "Music styles to exclude from generation",
+            "examples": [
+              "Relaxing Piano"
+            ]
+          },
+          "vocal_gender": {
+            "type": "string",
+            "description": "Vocal gender preference for the singing voice. Optional. Use 'm' for male and 'f' for female. Based on practice, this parameter can only increase the probability but cannot guarantee adherence to male/female voice instructions. Do not pass this parameter when `instrumental` is `true`.",
+            "enum": [
+              "m",
+              "f"
+            ],
+            "examples": [
+              "m"
+            ]
+          },
+          "style_weight": {
+            "type": "number",
+            "description": "Strength of adherence to the specified style. Optional. Range 0–1, up to 2 decimal places.",
+            "minimum": 0,
+            "maximum": 1,
+            "multipleOf": 0.01,
+            "examples": [
+              0.65
+            ]
+          },
+          "weirdness_constraint": {
+            "type": "number",
+            "description": "Controls experimental/creative deviation. Optional. Range 0–1, up to 2 decimal places.",
+            "minimum": 0,
+            "maximum": 1,
+            "multipleOf": 0.01,
+            "examples": [
+              0.65
+            ]
+          },
+          "audio_weight": {
+            "type": "number",
+            "description": "Balance weight for audio features vs. other factors. Optional. Range 0–1, up to 2 decimal places.",
+            "minimum": 0,
+            "maximum": 1,
+            "multipleOf": 0.01,
+            "examples": [
+              0.65
+            ]
+          },
+          "persona_id": {
+            "type": "string",
+            "description": "Persona ID or Voice ID to apply to the generated music. Optional. Use this to apply a specific persona style to your music generation.\n\nTo generate a Persona ID, use the [Generate Persona](https://docs.kie.ai/suno-api/generate-persona) endpoint to create a personalized music Persona based on generated music.\n\nTo generate a Voice ID, use the [Generate Voice](https://docs.kie.ai/suno-api/suno-voice-generate) endpoint.",
+            "examples": [
+              "persona_123"
+            ]
+          },
+          "persona_model": {
+            "type": "string",
+            "enum": [
+              "style_persona",
+              "voice_persona"
+            ],
+            "description": "The persona model is only available for models version V5 (Discontinued), V5_5 (Discontinued), V6, V6_MINI, and V6_WILD."
+          },
+          "lyrics": {
+            "type": "string",
+            "maxLength": 5000,
+            "description": "Lyrics for the extended audio. Optional.\n- Takes priority over `prompt` as lyrics. If omitted, `prompt` is used as lyrics when provided.\n- V6, V6_MINI, and V6_WILD: Maximum 5000 characters.\n- Not required. Source audio (`upload_url`) is enough to generate.\n- Do not pass this parameter when `instrumental` is `true`.",
+            "examples": [
+              "[Verse]\\nKeep the melody flowing\\nInto a gentle bridge\\n[Chorus]\\nLet the piano rise and fall"
+            ]
+          },
+          "variety": {
+            "type": "integer",
+            "default": 1,
+            "examples": [
+              1
+            ],
+            "minimum": 0,
+            "maximum": 4,
+            "description": "Controls the diversity and stylistic variation of generated results. Optional. Integer range 0–4, default 1.\n\n- **`0`**: off (exact style) — fully off, strictly the same style\n- **`1`**: normal (balanced variety) — default, balances stability and diversity\n- **`2`**: high (distinct styles) — produces results with clearly different styles\n- **`3`**: extra (bold exploration) — higher variation, encourages bold exploration of different styles\n- **`4`**: max (unreasonably varied) — maximum diversity; results may differ in style very significantly"
+          }
+        },
+        "required": [
+          "upload_url",
+          "model"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

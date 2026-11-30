@@ -1,0 +1,138 @@
+{
+  "name": "kie_kling_4_0_long_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "kling-4-0/long-image"
+        ],
+        "default": "kling-4-0/long-image",
+        "description": "The model name used for generation. This endpoint must use `kling-4-0/long-image`.",
+        "const": "kling-4-0/long-image"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent.",
+        "example": "https://your-domain.com/api/callback"
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Input parameters for the generation task.",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Required. Text prompt, max 20000 characters.\n- `ecommerce`: reference product images as `@image_1`, `@image_2` … in the order of `image_urls`.\n- `webpage`: reference `style_image` as `@style` and `subject_image` as `@subject`.\n\nAny `@` immediately followed by a letter, digit, underscore or Chinese character is treated as a reference and there is no escaping, so emails and @handles fail validation — use a full-width `＠` or put a space after `@`. Referencing material that was not provided returns 422.",
+            "maxLength": 20000,
+            "example": "A product detail page for @image_1, clean white background, highlight the key features section by section"
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Product reference images, **required for `ecommerce`** (1–3 publicly accessible URLs), referenced as `@image_1` onward in order. Sending this with `webpage` returns 422. Do not use the field name `images`. Supported formats: jpg, jpeg, png; max 20MB per image.\n\nRecommended: width and height ≥ 300px, aspect ratio between 2:5 and 5:2. This is not checked when the task is created; images outside the range make the task fail during generation.",
+            "maxItems": 3,
+            "example": [
+              "https://example.com/product-1.png"
+            ],
+            "minItems": 1
+          },
+          "skill": {
+            "type": "string",
+            "enum": [
+              "ecommerce",
+              "webpage"
+            ],
+            "description": "Required. Generation mode (case-insensitive).\n- `ecommerce`: product detail page; requires `image_urls`, supports `length`.\n- `webpage`: web page design; supports `style_image` and `subject_image`.",
+            "example": "ecommerce",
+            "default": "ecommerce"
+          },
+          "style_image": {
+            "type": "string",
+            "format": "uri",
+            "description": "Style reference image, **`webpage` only**, optional. Reference it in the prompt as `@style` to borrow its visual style and layout. Supported formats: jpg, jpeg, png; max 20MB per image. Sending this with `ecommerce` returns 422.",
+            "example": "https://example.com/style.png"
+          },
+          "subject_image": {
+            "type": "string",
+            "format": "uri",
+            "description": "Subject reference image, **`webpage` only**, optional. Reference it in the prompt as `@subject`; the subject in the image is preserved in the output. Supported formats: jpg, jpeg, png; max 20MB per image. Sending this with `ecommerce` returns 422.",
+            "example": "https://example.com/subject.png"
+          },
+          "length": {
+            "type": "string",
+            "enum": [
+              "short",
+              "medium",
+              "long"
+            ],
+            "description": "Page length, **`ecommerce` only**. Defaults to `medium`.\n- `short`: about 2–5 sections\n- `medium`: about 6–10 sections\n- `long`: about 11–18 sections\n\nA section is a content block within the single long image, not a separate image. Sending this with `webpage` returns 422.",
+            "example": "medium",
+            "default": "medium"
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "1k",
+              "2k"
+            ],
+            "description": "Output resolution, available for both skills. Defaults to `2k`. Pricing depends only on resolution, not on `skill` or `length`.",
+            "example": "2k",
+            "default": "2k"
+          }
+        },
+        "required": [
+          "skill",
+          "prompt"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

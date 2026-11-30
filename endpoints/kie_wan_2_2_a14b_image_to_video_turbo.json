@@ -1,0 +1,135 @@
+{
+  "name": "kie_wan_2_2_a14b_image_to_video_turbo",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "wan/2-2-a14b-image-to-video-turbo"
+        ],
+        "default": "wan/2-2-a14b-image-to-video-turbo",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `wan/2-2-a14b-image-to-video-turbo` for this endpoint",
+        "examples": [
+          "wan/2-2-a14b-image-to-video-turbo"
+        ],
+        "const": "wan/2-2-a14b-image-to-video-turbo"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "image_url": {
+            "description": "URL of the input image. (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 10.0MB)",
+            "type": "string",
+            "examples": [
+              "https://file.aiquickdraw.com/custom-page/akr/section-images/1755166042585gtf2mlrk.png"
+            ]
+          },
+          "prompt": {
+            "description": "The text prompt to guide video generation. (Max length: 5000 characters)",
+            "type": "string",
+            "maxLength": 5000,
+            "examples": [
+              "Overcast lighting, medium lens, soft lighting, low contrast lighting, edge lighting, low angle shot, desaturated colors, medium close-up shot, clean single shot, cool colors, center composition.The camera captures a low-angle close-up of a Western man outdoors, sharply dressed in a black coat over a gray sweater, white shirt, and black tie. His gaze is fixed on the lens as he advances. In the background, a brown building looms, its windows glowing with warm, yellow light above a dark doorway. As the camera pushes in, a blurred black object on the right side of the frame drifts back and forth, partially obscuring the view against a dark, nighttime background."
+            ]
+          },
+          "resolution": {
+            "description": "Resolution of the generated video (480p or 720p). Default value: \"720p\"",
+            "type": "string",
+            "enum": [
+              "480p",
+              "720p"
+            ],
+            "default": "720p",
+            "examples": [
+              "720p"
+            ]
+          },
+          "enable_prompt_expansion": {
+            "description": "Whether to enable prompt expansion. This will use a large language model to expand the prompt with additional details while maintaining the original meaning. (Boolean value (true/false))",
+            "type": "boolean",
+            "examples": [
+              false
+            ]
+          },
+          "seed": {
+            "description": "Optional. Omit for a random seed.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "acceleration": {
+            "description": "Acceleration level to use. The more acceleration, the faster the generation, but with lower quality. The recommended value is 'none'. Default value: \"none\"",
+            "type": "string",
+            "enum": [
+              "none",
+              "regular"
+            ],
+            "default": "none",
+            "examples": [
+              "none"
+            ]
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "image_url",
+          "prompt"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

@@ -1,0 +1,129 @@
+{
+  "name": "kie_kling_v2_1_master_text_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "kling/v2-1-master-text-to-video"
+        ],
+        "default": "kling/v2-1-master-text-to-video",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `kling/v2-1-master-text-to-video` for this endpoint",
+        "examples": [
+          "kling/v2-1-master-text-to-video"
+        ],
+        "const": "kling/v2-1-master-text-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "The text prompt describing the video you want to generate (Max length: 5000 characters)",
+            "type": "string",
+            "maxLength": 5000,
+            "examples": [
+              "First-person view from a soldier jumping from a transport plane — the camera shakes with turbulence, oxygen mask reflections flicker — as the clouds part, the battlefield below pulses with anti-air fire and missile trails."
+            ]
+          },
+          "duration": {
+            "description": "Required. \"5\" or \"10\" (seconds).",
+            "type": "string",
+            "enum": [
+              "5",
+              "10"
+            ],
+            "examples": [
+              "5"
+            ]
+          },
+          "aspect_ratio": {
+            "description": "The aspect ratio of the generated video frame",
+            "type": "string",
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1"
+            ],
+            "default": "16:9",
+            "examples": [
+              "16:9"
+            ]
+          },
+          "negative_prompt": {
+            "description": "Elements to avoid in the generated video (Max length: 500 characters)",
+            "type": "string",
+            "maxLength": 500,
+            "examples": [
+              "blur, distort, and low quality"
+            ]
+          },
+          "cfg_scale": {
+            "description": "The CFG (Classifier Free Guidance) scale is a measure of how close you want the model to stick to your prompt (Min: 0, Max: 1, Step: 0.1) (step: 0.1)",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.5,
+            "examples": [
+              0.5
+            ]
+          }
+        },
+        "required": [
+          "prompt",
+          "duration"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

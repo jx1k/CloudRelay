@@ -1,0 +1,210 @@
+{
+  "name": "kie_magi_2_reference_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The name of the model used for the generation task. Used for MAGI-2 reference-to-video.",
+        "enum": [
+          "magi-2/reference-to-video"
+        ],
+        "default": "magi-2/reference-to-video",
+        "const": "magi-2/reference-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "The callback URL after the task is completed.",
+        "format": "uri"
+      },
+      "input": {
+        "type": "object",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 15000,
+            "description": "Text prompt, up to 15,000 characters. Describe the subjects, action, camera moves and sound, and how the reference files should be used; put dialogue in quotes.",
+            "examples": [
+              "Use the person in the first reference image as the lead and keep her face, hair and outfit exactly the same. She walks into a sunlit flower market, picks up a bunch of white tulips, turns to the camera and says: \"These are for you.\" Slow tracking shot, shallow depth of field. Sound: soft market chatter, birdsong and her voice, continuing to the very last frame."
+            ]
+          },
+          "reference_image_urls": {
+            "type": "array",
+            "description": "Reference images: up to 10 public URLs (JPG / PNG / WEBP). Provide at least one reference image, video or audio clip.",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://"
+            },
+            "examples": [
+              [
+                "https://static.aiquickdraw.com/tools/example/1795511889736_JtvqK0LK.jpg"
+              ]
+            ]
+          },
+          "reference_video_urls": {
+            "type": "array",
+            "description": "Reference videos: up to 5 public URLs (MP4 / MOV). Each video must be 2–30 seconds long, and all reference videos together at most 30 seconds. Provide at least one reference image, video or audio clip.",
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://"
+            },
+            "examples": [
+              [
+                "https://example.com/reference-video.mp4"
+              ]
+            ]
+          },
+          "reference_audio_urls": {
+            "type": "array",
+            "description": "Reference audio clips: up to 5 public URLs (MP3 / WAV). Each clip must be 2–30 seconds long, and all reference audio clips together at most 30 seconds. Provide at least one reference image, video or audio clip.",
+            "maxItems": 5,
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://"
+            },
+            "examples": [
+              [
+                "https://static.aiquickdraw.com/tools/example/1795511918570_9Zj2ucrL.wav"
+              ]
+            ]
+          },
+          "duration": {
+            "type": "integer",
+            "minimum": 4,
+            "maximum": 30,
+            "default": 5,
+            "description": "Video length in seconds: any whole number from 4 to 30. Billed per second of video; reference files do not add to the price.",
+            "examples": [
+              5
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "enum": [
+              "21:9",
+              "16:9",
+              "4:3",
+              "1:1",
+              "3:4",
+              "9:16"
+            ],
+            "default": "16:9",
+            "description": "Aspect ratio of the video.",
+            "examples": [
+              "16:9"
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "1080p"
+            ],
+            "default": "1080p",
+            "description": "Output resolution. Only 1080p is available.",
+            "examples": [
+              "1080p"
+            ]
+          },
+          "generate_audio": {
+            "type": "boolean",
+            "default": true,
+            "description": "Whether to generate sound with the video (dialogue, sound effects, ambience). Set to false for a silent video; the price is the same.",
+            "examples": [
+              true
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Optional random seed (0–2147483647). Random if omitted."
+          }
+        },
+        "allOf": [
+          {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "examples": [
+      {
+        "model": "magi-2/reference-to-video",
+        "callBackUrl": "https://example.com/callback",
+        "input": {
+          "prompt": "Use the person in the first reference image as the lead and keep her face, hair and outfit exactly the same. She walks into a sunlit flower market, picks up a bunch of white tulips, turns to the camera and says: \"These are for you.\" Slow tracking shot, shallow depth of field. Sound: soft market chatter, birdsong and her voice, continuing to the very last frame.",
+          "reference_image_urls": [
+            "https://static.aiquickdraw.com/tools/example/1795511889736_JtvqK0LK.jpg"
+          ],
+          "reference_audio_urls": [
+            "https://static.aiquickdraw.com/tools/example/1795511918570_9Zj2ucrL.wav"
+          ],
+          "duration": 5,
+          "aspect_ratio": "16:9",
+          "resolution": "1080p",
+          "generate_audio": true
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

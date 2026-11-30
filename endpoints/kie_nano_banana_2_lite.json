@@ -1,0 +1,126 @@
+{
+  "name": "kie_nano_banana_2_lite",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "nano-banana-2-lite",
+        "description": "The model name used for generation. This field is required. This endpoint must use the `nano-banana-2-lite` model.",
+        "enum": [
+          "nano-banana-2-lite"
+        ],
+        "examples": [
+          "nano-banana-2-lite"
+        ],
+        "type": "string",
+        "const": "nano-banana-2-lite"
+      },
+      "callBackUrl": {
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent. To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification).",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the image generation task.",
+        "properties": {
+          "image_urls": {
+            "default": [],
+            "description": "Input image URL array. Optional parameter. Set to an empty array or omit it for pure text-to-image generation. Supports up to 10 images.\n\n- Please provide uploaded file URLs, not raw file content\n- Accepted types: `image/jpeg`, `image/png`, `image/webp`\n- Max size: 30.0MB",
+            "examples": [
+              [
+                "https://file.aiquickdraw.com/custom-page/akr/section-images/1756223420389w8xa2jfe.png"
+              ]
+            ],
+            "items": {
+              "format": "uri",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "prompt": {
+            "description": "Text prompt used to generate the image. Required. Maximum length: 20000 characters.",
+            "examples": [
+              "Generate a pig on the grass, cinematic light"
+            ],
+            "maxLength": 20000,
+            "type": "string"
+          },
+          "aspect_ratio": {
+            "description": "Required. Aspect ratio of the output image. Use \"auto\" to let the model decide.",
+            "enum": [
+              "1:1",
+              "1:4",
+              "1:8",
+              "2:3",
+              "3:2",
+              "3:4",
+              "4:1",
+              "4:3",
+              "4:5",
+              "5:4",
+              "8:1",
+              "9:16",
+              "16:9",
+              "21:9",
+              "auto"
+            ],
+            "examples": [
+              "auto"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "aspect_ratio"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

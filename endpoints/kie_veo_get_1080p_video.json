@@ -1,0 +1,81 @@
+{
+  "name": "kie_veo_get_1080p_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "Model name; the fixed value here is veo/get-1080p-video.",
+        "examples": [
+          "veo/get-1080p-video"
+        ],
+        "enum": [
+          "veo/get-1080p-video"
+        ],
+        "const": "veo/get-1080p-video",
+        "default": "veo/get-1080p-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent."
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "description": "taskId"
+          },
+          "index": {
+            "type": "string",
+            "description": "video index"
+          }
+        },
+        "required": [
+          "taskId"
+        ]
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

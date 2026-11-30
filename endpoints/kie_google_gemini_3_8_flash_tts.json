@@ -1,0 +1,233 @@
+{
+  "name": "kie_google_gemini_3_8_flash_tts",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "audio",
+      "type": "audio_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "Model to be used",
+        "enum": [
+          "google/gemini-3-8-flash-tts"
+        ],
+        "default": "google/gemini-3-8-flash-tts",
+        "const": "google/gemini-3-8-flash-tts"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "Callback URL for the result"
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "temperature": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2,
+            "default": 1,
+            "description": "Sampling temperature, e.g., 1"
+          },
+          "speakers": {
+            "type": "array",
+            "description": "List of speaker configurations. Each speaker uses either `voice_name` (preset voice) or `replica` (voice clone); the two are mutually exclusive. If neither is sent, the speaker defaults to `Fola`.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "speaker_id": {
+                  "type": "string",
+                  "description": "Speaker identifier, e.g., \"Speaker 1\" or \"Speaker 2\". Must be in \"Speaker N\" format."
+                },
+                "voice_name": {
+                  "type": "string",
+                  "description": "Voice name. Mutually exclusive with `replica`: send only one of `voice_name` or `replica` for the same speaker. Omit this field when using voice cloning. If neither this field nor `replica` is sent, default is `Fola`.\n\n70 voices grouped by use case:\n\n- Tutor: Bodi, Lumi, Sadaltager, Sola, Sulafat, Varo, Zephyr\n- Commercial Voiceover: Koda, Kore, Nika, Tavi, Zeno\n- Instructional: Algenib, Despina, Erinome, Kira, Ludo, Mako, Rasalgethi, Rina\n- Podcast: Alnilam, Brio, Jori, Laomedeia, Rami, Veda\n- Storyteller: Achird, Enzo, Riko, Sami, Zali, Zubenelgenubi\n- Digital Assistant: Algieba, Aoede, Autonoe, Callirrhoe, Enceladus, Gero, Iapetus, Neno, Olin, Tari, Umbriel\n- Call Center: Achernar, Charon, Daro, Fola, Hali, Milo, Puck\n- Concierge: Arlo, Cleo, Fenrir, Finn, Leda, Lora, Orus\n- Tech Support: Enya, Jett, Knox, Nyla, Sadachbia, Vindemiatrix\n- Professional: Cruz, Elio, Gacrux, Pulcherrima, Schedar, Tova, Zuri",
+                  "enum": [
+                    "Bodi",
+                    "Lumi",
+                    "Sadaltager",
+                    "Sola",
+                    "Sulafat",
+                    "Varo",
+                    "Zephyr",
+                    "Koda",
+                    "Kore",
+                    "Nika",
+                    "Tavi",
+                    "Zeno",
+                    "Algenib",
+                    "Despina",
+                    "Erinome",
+                    "Kira",
+                    "Ludo",
+                    "Mako",
+                    "Rasalgethi",
+                    "Rina",
+                    "Alnilam",
+                    "Brio",
+                    "Jori",
+                    "Laomedeia",
+                    "Rami",
+                    "Veda",
+                    "Achird",
+                    "Enzo",
+                    "Riko",
+                    "Sami",
+                    "Zali",
+                    "Zubenelgenubi",
+                    "Algieba",
+                    "Aoede",
+                    "Autonoe",
+                    "Callirrhoe",
+                    "Enceladus",
+                    "Gero",
+                    "Iapetus",
+                    "Neno",
+                    "Olin",
+                    "Tari",
+                    "Umbriel",
+                    "Achernar",
+                    "Charon",
+                    "Daro",
+                    "Fola",
+                    "Hali",
+                    "Milo",
+                    "Puck",
+                    "Arlo",
+                    "Cleo",
+                    "Fenrir",
+                    "Finn",
+                    "Leda",
+                    "Lora",
+                    "Orus",
+                    "Enya",
+                    "Jett",
+                    "Knox",
+                    "Nyla",
+                    "Sadachbia",
+                    "Vindemiatrix",
+                    "Cruz",
+                    "Elio",
+                    "Gacrux",
+                    "Pulcherrima",
+                    "Schedar",
+                    "Tova",
+                    "Zuri"
+                  ],
+                  "default": "Fola"
+                },
+                "replica": {
+                  "type": "object",
+                  "title": "TTSVoiceReplica",
+                  "description": "Voice clone settings. Gemini 3.8 only. Optional. Mutually exclusive with `voice_name` — do not send both on the same speaker.\n\nWhen set, this task temporarily clones the speaker from two recordings. The clone is not saved as a reusable voice. You can pass `replica` for a speaker in both single-speaker and two-speaker requests.\n\nBoth recordings must be of the same adult, captured with the same microphone in the same room. AI-generated audio is rejected.\n\nWAV only. Recommended: 24kHz, mono, 16-bit PCM. Max 10MB per file. Format is detected from file content, not the extension or Content-Type.",
+                  "properties": {
+                    "source_audio_url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "URL of the reference recording. The file must be directly downloadable. Record 10–30 seconds of natural speech in a quiet space: no echo, no background music, and only one voice. Record in the language you will generate."
+                    },
+                    "consent_audio_url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "URL of the consent recording. The file must be directly downloadable. The same person as in the reference recording must read this sentence verbatim:\n\nI am the owner of this voice and I consent to Google using this voice to create a synthetic voice model.\n\nOther supported language versions of this sentence are also accepted. Trim silence and noise at the start and end."
+                    }
+                  },
+                  "required": [
+                    "source_audio_url",
+                    "consent_audio_url"
+                  ]
+                }
+              },
+              "required": [
+                "speaker_id"
+              ],
+              "not": {
+                "required": [
+                  "voice_name",
+                  "replica"
+                ]
+              }
+            }
+          },
+          "filler_words": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether to insert filler words in two-speaker dialogue. Off by default (omit this field); when enabled, the request includes `\"filler_words\": true`. Only takes effect when `speakers` has two speakers (e.g. Speaker 1 and Speaker 2). When two people are speaking, you can turn on this switch."
+          },
+          "dialogue_turns": {
+            "type": "array",
+            "description": "List of dialogue turns, output in sequential order",
+            "items": {
+              "type": "object",
+              "properties": {
+                "speaker_id": {
+                  "type": "string",
+                  "description": "Corresponding speaker identifier, e.g., \"Speaker 1\""
+                },
+                "text": {
+                  "type": "string",
+                  "description": "The speaker's line. May include tone tags wrapped in English angle brackets. Example: Hello there. `<laugh>` That works.\n\nOfficial insertable tags: `<argh>`, `<breath>`, `<cackle>`, `<cheer>`, `<chuckle>`, `<chuckles>`, `<cough>`, `<cry>`, `<exhales>`, `<gasp>`, `<giggle>`, `<groan>`, `<growl>`, `<grr>`, `<grunt>`, `<heavy breath>`, `<hiss>`, `<laugh>`, `<laughter>`, `<long pause>`, `<moan>`, `<pant>`, `<pff>`, `<phew>`, `<scream>`, `<short pause>`, `<shout>`, `<shriek>`, `<sigh>`, `<sighs>`, `<sneeze>`, `<snicker>`, `<snort>`, `<sob>`, `<throat-clearing>`, `<tsk>`, `<whimper>`, `<whispering>`, `<whispers>`, `<yawn>`.",
+                  "maxLength": 10000,
+                  "examples": [
+                    "Hello there. <laugh> That works."
+                  ]
+                },
+                "style": {
+                  "type": "string",
+                  "description": "Per-turn speaking style, 3.8 only. Freely describe tone, emotion, and pace; different lines from the same speaker can differ. Example: Speak like a tired night-shift radio host, slow and dry."
+                }
+              },
+              "required": [
+                "speaker_id",
+                "text"
+              ]
+            }
+          }
+        },
+        "required": [
+          "speakers",
+          "dialogue_turns"
+        ]
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "name": "kie_wan_2_6_video_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "wan/2-6-video-to-video"
+        ],
+        "default": "wan/2-6-video-to-video",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `wan/2-6-video-to-video` for this endpoint",
+        "examples": [
+          "wan/2-6-video-to-video"
+        ],
+        "const": "wan/2-6-video-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "Text prompts for video generation. Supports both Chinese and English, with a minimum of 2 characters and a maximum of 5,000 characters. (Max length: 5000 characters)",
+            "type": "string",
+            "maxLength": 5000,
+            "examples": [
+              "The video drinks milk tea while doing some improvised dance moves to the music."
+            ]
+          },
+          "video_urls": {
+            "description": "Reference video URLs. (File URL after upload, not file content; Accepted types: video/mp4, video/quicktime, video/x-matroska; Max size: 10.0MB)",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 3,
+            "examples": [
+              [
+                "https://static.aiquickdraw.com/tools/example/1765957777782_cNJpvhRx.mp4"
+              ]
+            ]
+          },
+          "duration": {
+            "description": "The duration of the generated video in seconds",
+            "type": "string",
+            "enum": [
+              "5",
+              "10"
+            ],
+            "default": "5",
+            "examples": [
+              "5"
+            ]
+          },
+          "resolution": {
+            "description": "Output resolution: 720p or 1080p. Set this field explicitly.",
+            "type": "string",
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "examples": [
+              "1080p"
+            ]
+          },
+          "multi_shots": {
+            "type": "boolean",
+            "default": false,
+            "description": "The multi shots parameter controls the shot composition style during AI video generation, determining whether the generated video is a single continuous shot or multiple shots with transitions."
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "prompt",
+          "video_urls"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

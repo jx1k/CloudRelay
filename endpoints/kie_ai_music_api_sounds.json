@@ -1,0 +1,149 @@
+{
+  "name": "kie_ai_music_api_sounds",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "audio",
+      "type": "audio_url",
+      "path": "data.response.data[*].audio_url"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name to use for generation. Required field.",
+        "examples": [
+          "ai-music-api/sounds"
+        ],
+        "enum": [
+          "ai-music-api/sounds"
+        ],
+        "const": "ai-music-api/sounds",
+        "default": "ai-music-api/sounds"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "title": "Callback address",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation"
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "Description of the sound (max 500 characters).",
+            "type": "string",
+            "title": "prompt"
+          },
+          "model": {
+            "type": "string",
+            "title": "",
+            "description": "Required. Use V6, V6_MINI or V6_WILD.\n- **`V6_WILD`**: Pushes creative boundaries for bolder, more distinctive musical expression.\n- **`V6_MINI`**: Lightweight and fast, balancing quality and speed for effortless creation.\n- **`V6`**: Greater musical expression with more natural vocals and richer details.",
+            "enum": [
+              "V5",
+              "V5_5",
+              "V6",
+              "V6_WILD",
+              "V6_MINI"
+            ]
+          },
+          "sound_loop": {
+            "type": "boolean",
+            "title": "",
+            "description": "Whether the generated sound loops seamlessly.",
+            "default": false
+          },
+          "sound_tempo": {
+            "type": "integer",
+            "title": "BPM:Beats per minute",
+            "description": "Tempo in BPM (1–300). Omit for automatic tempo.",
+            "default": null,
+            "minimum": 1,
+            "maximum": 300
+          },
+          "sound_key": {
+            "type": "string",
+            "title": "",
+            "default": "Any",
+            "enum": [
+              "Any",
+              "Cm",
+              "C#m",
+              "Dm",
+              "D#m",
+              "Em",
+              "Fm",
+              "F#m",
+              "Gm",
+              "G#m",
+              "Am",
+              "A#m",
+              "Bm",
+              "C",
+              "C#",
+              "D",
+              "D#",
+              "E",
+              "F",
+              "F#",
+              "G",
+              "G#",
+              "A",
+              "A#",
+              "B"
+            ],
+            "examples": [
+              "Any"
+            ],
+            "description": "Musical key. Default \"Any\" (automatic)."
+          },
+          "grab_lyrics": {
+            "type": "boolean",
+            "title": "Grab the lyrics subtitles",
+            "description": "Whether to capture the lyrics subtitles \n\nWill the interface be called after completion to obtain the lyrics subtitles?",
+            "default": false
+          }
+        },
+        "required": [
+          "prompt",
+          "model"
+        ]
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

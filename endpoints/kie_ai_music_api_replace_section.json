@@ -1,0 +1,300 @@
+{
+  "name": "kie_ai_music_api_replace_section",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "audio",
+      "type": "audio_url",
+      "path": "data.response.data[*].audio_url"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name used to generate the task. This field is required. This endpoint must use the `ai-music-api/replace-section` model.",
+        "enum": [
+          "ai-music-api/replace-section"
+        ],
+        "examples": [
+          "ai-music-api/replace-section"
+        ],
+        "const": "ai-music-api/replace-section",
+        "default": "ai-music-api/replace-section"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive updates when the generation task is completed. Optional, but recommended for production environments.\n\n- When generation is complete, the system will POST the task status and results to this URL\n- The callback includes the generated URL and task information\n- Your callback endpoint should accept POST requests with a JSON payload containing the results\n- Alternatively, poll GET /api/v1/jobs/recordInfo?taskId=... (see [Get Task Details](/market/common/get-task-detail)). For Suno audio tasks the tracks are in data.response.data[] (audio_url, stream_audio_url, image_url, id, duration).\n- To ensure callback security, refer to the [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://api.example.com/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the music section replacement task.",
+        "required": [
+          "prompt",
+          "tags",
+          "title",
+          "infill_start_s",
+          "infill_end_s",
+          "full_lyrics"
+        ],
+        "oneOf": [
+          {
+            "title": "Replace section using existing audio",
+            "required": [
+              "task_id",
+              "audio_id"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "upload_url"
+                  ]
+                },
+                {
+                  "required": [
+                    "model"
+                  ]
+                }
+              ]
+            },
+            "properties": {
+              "task_id": {
+                "type": "string",
+                "description": "The original task ID (parent task), used to identify the source music for section replacement.",
+                "examples": [
+                  "2fac****9f72"
+                ]
+              },
+              "audio_id": {
+                "type": "string",
+                "description": "The unique identifier of the audio track to be replaced. This ID is returned in the callback data after music generation is completed.",
+                "examples": [
+                  "e231****-****-****-****-****8cadc7dc"
+                ]
+              }
+            },
+            "type": "object"
+          },
+          {
+            "title": "Replace section using uploaded custom audio",
+            "required": [
+              "upload_url",
+              "model"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "task_id"
+                  ]
+                },
+                {
+                  "required": [
+                    "audio_id"
+                  ]
+                }
+              ]
+            },
+            "properties": {
+              "upload_url": {
+                "type": "string",
+                "format": "uri",
+                "description": "The URL of the custom audio uploaded by the user.",
+                "examples": [
+                  "https://example.com/audio.mp3"
+                ]
+              },
+              "model": {
+                "type": "string",
+                "default": "V6",
+                "description": "The AI model version used for generation. \n- Available options:\n  - **`V6_WILD`**: Breaks through stylistic boundaries, delivering bolder and more unique musical expression.\n  - **`V6_MINI`**: Lightweight and fast, balancing audio quality and efficiency for easier inspirational creation.\n  - **`V6`**: Stronger musical expressiveness, more natural vocals, and richer details\n  - **`V5_5`** (deprecated): A dedicated model tailored to your unique taste.   \n  - **`V5`** (deprecated): Superior musical expressiveness with faster generation.  \n  - **`V4_5PLUS`** (deprecated): V4.5+ offers richer timbres, new creative methods, and supports durations of up to 8 minutes.  \n  - **`V4_5`** (deprecated): V4.5 provides smarter prompts, faster generation, and supports durations of up to 8 minutes.  \n  - **`V4_5ALL`** (deprecated): V4.5ALL provides smarter prompts, faster generation, and supports durations of up to 8 minutes.  \n  - **`V4`** (deprecated): V4 offers improved vocal quality and supports durations of up to 4 minutes.",
+                "enum": [
+                  "V4",
+                  "V4_5",
+                  "V4_5PLUS",
+                  "V4_5ALL",
+                  "V5",
+                  "V5_5",
+                  "V6",
+                  "V6_MINI",
+                  "V6_WILD"
+                ],
+                "examples": [
+                  "V6"
+                ]
+              }
+            },
+            "type": "object"
+          }
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "The lyrics after replacement. Required.",
+            "examples": [
+              "A calm and relaxing piano track."
+            ]
+          },
+          "tags": {
+            "type": "string",
+            "description": "Style tags for the music, such as jazz or electronic. Required.",
+            "examples": [
+              "Jazz"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "The title of the music. Required.",
+            "examples": [
+              "Relaxing Piano"
+            ]
+          },
+          "negative_tags": {
+            "type": "string",
+            "description": "Music styles to exclude, used to prevent specific stylistic elements from appearing in the replacement section.",
+            "examples": [
+              "Rock"
+            ]
+          },
+          "infill_start_s": {
+            "type": "number",
+            "description": "The point in time, in seconds, at which replacement starts, rounded to 2 decimal places. Required. Must be less than infill_end_s, and the difference between infill_end_s and infill_start_s must be at least 10 seconds.",
+            "minimum": 0,
+            "examples": [
+              10.5
+            ]
+          },
+          "infill_end_s": {
+            "type": "number",
+            "description": "The point in time, in seconds, at which replacement ends, rounded to 2 decimal places. Required. Must be greater than infill_start_s, and the difference between infill_end_s and infill_start_s must be at least 10 seconds.",
+            "minimum": 0,
+            "examples": [
+              20.75
+            ]
+          },
+          "full_lyrics": {
+            "type": "string",
+            "description": "The complete modified lyrics, combining the modified and unmodified lyrics. Required. This parameter contains the complete lyrics text that will be used for the entire song after section replacement.",
+            "examples": [
+              "[Verse 1]\\nOriginal lyrics content\\n[Chorus]\\nModified lyrics for this section\\n[Verse 2]\\nMore original lyrics"
+            ]
+          },
+          "lyrics": {
+            "type": "string",
+            "maxLength": 5000,
+            "description": "Lyrics for the replaced segment. Optional.\n- V6, V6_MINI, and V6_WILD: Maximum 5000 characters.",
+            "examples": [
+              "[Chorus]\\nModified lyrics for this section"
+            ]
+          },
+          "vocal_gender": {
+            "type": "string",
+            "description": "Vocal gender preference. Optional. 'm' for male, 'f' for female. Based on practice, this parameter can only increase the probability but cannot guarantee adherence to male/female voice instructions.",
+            "enum": [
+              "m",
+              "f"
+            ],
+            "examples": [
+              "m"
+            ]
+          },
+          "style_weight": {
+            "type": "number",
+            "description": "Adherence strength to specified style. Optional. Range 0–1, up to 2 decimal places.",
+            "minimum": 0,
+            "maximum": 1,
+            "multipleOf": 0.01,
+            "examples": [
+              0.65
+            ]
+          },
+          "weirdness_constraint": {
+            "type": "number",
+            "description": "Controls experimental/creative deviation level. Optional. Range 0–1, up to 2 decimal places.",
+            "minimum": 0,
+            "maximum": 1,
+            "multipleOf": 0.01,
+            "examples": [
+              0.65
+            ]
+          },
+          "audio_weight": {
+            "type": "number",
+            "description": "Relative weight of audio elements. Optional. Range 0–1, up to 2 decimal places.",
+            "minimum": 0,
+            "maximum": 1,
+            "multipleOf": 0.01,
+            "examples": [
+              0.65
+            ]
+          },
+          "variety": {
+            "type": "integer",
+            "default": 1,
+            "examples": [
+              1
+            ],
+            "minimum": 0,
+            "maximum": 4,
+            "description": "Controls the diversity and stylistic variation of generated results. Optional. Integer range 0–4, default 1.\n\n- **`0`**: off (exact style) — fully off, strictly the same style\n- **`1`**: normal (balanced variety) — default, balances stability and diversity\n- **`2`**: high (distinct styles) — produces results with clearly different styles\n- **`3`**: extra (bold exploration) — higher variation, encourages bold exploration of different styles\n- **`4`**: max (unreasonably varied) — maximum diversity; results may differ in style very significantly"
+          },
+          "persona_id": {
+            "type": "string",
+            "description": "Persona ID or Voice ID to apply to the generated music. Optional. Use this to apply a specific persona style to your music generation.\n\nTo generate a Persona ID, use the [Generate Persona](https://docs.kie.ai/suno-api/generate-persona) endpoint to create a personalized music Persona based on generated music.\n\nTo generate a Voice ID, use the [Generate Voice](https://docs.kie.ai/suno-api/suno-voice-generate) endpoint.",
+            "examples": [
+              "persona_123"
+            ]
+          },
+          "persona_model": {
+            "type": "string",
+            "enum": [
+              "style_persona",
+              "voice_persona"
+            ],
+            "default": "style_persona",
+            "description": "Persona model. Optional. Use `style_persona` for Generate Persona IDs, or `voice_persona` for Suno Voice IDs. Default: `style_persona`. Available for V5 (Discontinued), V5_5 (Discontinued), V6, V6_MINI, and V6_WILD."
+          }
+        }
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

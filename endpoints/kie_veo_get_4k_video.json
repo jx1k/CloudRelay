@@ -1,0 +1,103 @@
+{
+  "name": "kie_veo_get_4k_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "default": "veo/get-4k-video",
+        "description": "Fixed: veo/get-4k-video.",
+        "examples": [
+          "veo/get-4k-video"
+        ],
+        "enum": [
+          "veo/get-4k-video"
+        ],
+        "const": "veo/get-4k-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive 4K video generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when 4K video generation completes\n- Callback includes generated video URLs, media IDs, and related information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, poll Get Task Details (/market/common/get-task-detail).\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "http://your-callback-url.com/4k-callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "description": "Task ID",
+            "examples": [
+              "veo_task_abcdef123456"
+            ]
+          },
+          "index": {
+            "type": "integer",
+            "description": "video index",
+            "default": 0,
+            "examples": [
+              0
+            ]
+          }
+        },
+        "x--orders": [
+          "task_id",
+          "index"
+        ],
+        "x--ignore-properties": []
+      }
+    },
+    "x--orders": [
+      "model",
+      "callBackUrl",
+      "input"
+    ],
+    "x--ignore-properties": []
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

@@ -1,0 +1,205 @@
+{
+  "name": "kie_google_gemini_2_5_pro_tts",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "audio",
+      "type": "audio_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "Model to be used",
+        "enum": [
+          "google/gemini-2-5-pro-tts"
+        ],
+        "default": "google/gemini-2-5-pro-tts",
+        "const": "google/gemini-2-5-pro-tts"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "Callback URL for the result"
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "temperature": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2,
+            "default": 1,
+            "description": "Sampling temperature, e.g., 1"
+          },
+          "scene": {
+            "type": "string",
+            "default": "",
+            "description": "Scene description, e.g., \"A quiet, warm room with a fireplace crackling softly.\""
+          },
+          "sample_context": {
+            "type": "string",
+            "default": "",
+            "description": "Sample context/overall tone, e.g., \"Audiobook style narration. Tone is gentle and inviting.\""
+          },
+          "speakers": {
+            "type": "array",
+            "description": "List of speaker configurations",
+            "items": {
+              "type": "object",
+              "properties": {
+                "speaker_id": {
+                  "type": "string",
+                  "description": "Speaker identifier, e.g., \"Speaker 1\" or \"Speaker 2\"; must be in the \"Speaker N\" format"
+                },
+                "voice_name": {
+                  "type": "string",
+                  "description": "Voice name, e.g., \"Zephyr\", \"Fenrir\", \"Puck\"",
+                  "enum": [
+                    "Achernar",
+                    "Achird",
+                    "Algenib",
+                    "Algieba",
+                    "Alnilam",
+                    "Aoede",
+                    "Autonoe",
+                    "Callirrhoe",
+                    "Charon",
+                    "Despina",
+                    "Enceladus",
+                    "Erinome",
+                    "Fenrir",
+                    "Gacrux",
+                    "Iapetus",
+                    "Kore",
+                    "Laomedeia",
+                    "Leda",
+                    "Orus",
+                    "Puck",
+                    "Pulcherrima",
+                    "Rasalgethi",
+                    "Sadachbia",
+                    "Sadaltager",
+                    "Schedar",
+                    "Sulafat",
+                    "Umbriel",
+                    "Vindemiatrix",
+                    "Zephyr",
+                    "Zubenelgenubi"
+                  ]
+                },
+                "audio_profile": {
+                  "type": "string",
+                  "description": "Audio profile description, e.g., \"A warm and soothing narrator\" or \"A stern and weary gatekeeper\""
+                },
+                "accent": {
+                  "type": "string",
+                  "description": "Accent, e.g., \"British (RP)\" or \"American (Gen)\"",
+                  "enum": [
+                    "Neutral",
+                    "American (Gen)",
+                    "American (Valley)",
+                    "American (South)",
+                    "British (RP)",
+                    "British (Brixton)",
+                    "Transatlantic",
+                    "Australian"
+                  ]
+                },
+                "style": {
+                  "type": "string",
+                  "description": "Emotional style, e.g., \"Whisper\" or \"Deadpan\"",
+                  "enum": [
+                    "Vocal Smile",
+                    "Newscaster",
+                    "Whisper",
+                    "Empathetic",
+                    "Promo/Hype",
+                    "Deadpan"
+                  ]
+                },
+                "pace": {
+                  "type": "string",
+                  "description": "Pace, e.g., \"Staccato\" or \"Natural\"",
+                  "enum": [
+                    "Natural",
+                    "Rapid Fire",
+                    "The Drift",
+                    "Staccato"
+                  ]
+                }
+              },
+              "required": [
+                "speaker_id",
+                "voice_name",
+                "accent"
+              ]
+            }
+          },
+          "dialogue_turns": {
+            "type": "array",
+            "description": "List of dialogue turns, output in sequential order",
+            "items": {
+              "type": "object",
+              "properties": {
+                "speaker_id": {
+                  "type": "string",
+                  "description": "Corresponding speaker identifier, e.g., \"Speaker 1\""
+                },
+                "text": {
+                  "type": "string",
+                  "description": "The text spoken by the speaker, which may contain tone tags, e.g., \"Once upon a time, in a quiet valley hidden away...\"",
+                  "maxLength": 10000
+                }
+              },
+              "required": [
+                "speaker_id",
+                "text"
+              ]
+            }
+          }
+        },
+        "required": [
+          "speakers",
+          "dialogue_turns"
+        ]
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

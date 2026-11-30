@@ -1,0 +1,108 @@
+{
+  "name": "kie_kling_3_0_motion_control",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `kling-3.0/motion-control` for this endpoint",
+        "enum": [
+          "kling-3.0/motion-control"
+        ],
+        "default": "kling-3.0/motion-control",
+        "examples": [
+          "kling-3.0/motion-control"
+        ],
+        "const": "kling-3.0/motion-control"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "type": "string"
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "description": "(Optional) Text prompt words, used to guide the generation of animation content. Can be empty or 0 - 2500 characters long.",
+            "type": "string"
+          },
+          "input_urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "(Required) Include a URL of an image",
+            "maxItems": 1
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "(Required) Include a video URL",
+            "maxItems": 1
+          },
+          "mode": {
+            "description": "Optional. Output resolution: \"720p\" (default) or \"1080p\".",
+            "type": "string",
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "default": "720p"
+          },
+          "character_orientation": {
+            "description": "(Optional) Reference source for character orientation. video: Refer to video (recommended); image: Refer to image. Default value: video",
+            "type": "string"
+          }
+        },
+        "required": [
+          "input_urls",
+          "video_urls"
+        ]
+      }
+    },
+    "required": [
+      "model",
+      "callBackUrl",
+      "input"
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

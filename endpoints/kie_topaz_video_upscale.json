@@ -1,0 +1,98 @@
+{
+  "name": "kie_topaz_video_upscale",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "topaz/video-upscale"
+        ],
+        "default": "topaz/video-upscale",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `topaz/video-upscale` for this endpoint",
+        "examples": [
+          "topaz/video-upscale"
+        ],
+        "const": "topaz/video-upscale"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "video_url": {
+            "description": "URL of the video to upscale (File URL after upload, not file content; Accepted types: video/mp4, video/quicktime, video/x-matroska; Max size: 50.0MB)",
+            "type": "string",
+            "examples": [
+              "https://file.aiquickdraw.com/custom-page/akr/section-images/1758166466095hvbwkrpw.mp4"
+            ]
+          },
+          "upscale_factor": {
+            "description": "Upscale factor (string): \"1\", \"2\" (default) or \"4\".",
+            "type": "string",
+            "enum": [
+              "1",
+              "2",
+              "4"
+            ],
+            "default": "2",
+            "examples": [
+              "2"
+            ]
+          }
+        },
+        "required": [
+          "video_url"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

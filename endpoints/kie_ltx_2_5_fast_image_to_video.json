@@ -1,0 +1,154 @@
+{
+  "name": "kie_ltx_2_5_fast_image_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The name of the model used for the generation task. Used for LTX 2.5 Fast image-to-video.",
+        "enum": [
+          "ltx/2-5-fast-image-to-video"
+        ],
+        "default": "ltx/2-5-fast-image-to-video",
+        "const": "ltx/2-5-fast-image-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "The callback URL after the task is completed.",
+        "format": "uri"
+      },
+      "input": {
+        "type": "object",
+        "required": [
+          "image_url",
+          "prompt"
+        ],
+        "properties": {
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Public URL of the first-frame image (JPG / PNG / WEBP, up to 10 MB). The output keeps the image's aspect ratio: the short side equals the resolution, and ratios beyond 3:1 are capped at 3:1.",
+            "default": "https://static.aiquickdraw.com/tools/example/1795061456058_Q2aeF8S6.jpg",
+            "examples": [
+              "https://static.aiquickdraw.com/tools/example/1795061456058_Q2aeF8S6.jpg"
+            ]
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Text prompt, 1–5000 characters, any language. Describe the scene, action, camera and sound. Text inside quotes is spoken as dialogue in its original language. Write \"Shot 1 / Shot 2 …\" for multiple shots.",
+            "minLength": 1,
+            "maxLength": 5000,
+            "examples": [
+              "The steam whistle shrieks and a thick plume of white steam bursts from the chimney. The red driving wheels begin to turn and the train slowly pulls away from the platform, heading down the track toward the misty mountains as clouds of steam roll across the wet stones and drift through the morning light. Sound: a loud, piercing steam whistle, rhythmic chugging that gradually speeds up, hissing steam and the metallic clank of wheels on the rails. Static camera, cinematic realism."
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "720p",
+              "1080p",
+              "1440p"
+            ],
+            "description": "Output resolution (short side). Billing depends on resolution.",
+            "default": "1080p",
+            "examples": [
+              "1080p"
+            ]
+          },
+          "fps": {
+            "type": "integer",
+            "enum": [
+              24,
+              25,
+              48,
+              50
+            ],
+            "default": 24,
+            "description": "Frame rate. Does not change the price. 48 and 50 fps allow up to 10 seconds.",
+            "examples": [
+              24
+            ]
+          },
+          "duration": {
+            "type": "integer",
+            "enum": [
+              6,
+              8,
+              10,
+              12,
+              14,
+              16,
+              18,
+              20
+            ],
+            "default": 10,
+            "description": "Video length in seconds: 6, 8, 10, 12, 14, 16, 18 or 20 at 720p / 1080p with 24 / 25 fps; only 6, 8 or 10 at 1440p or at 48 / 50 fps.",
+            "examples": [
+              10
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Optional random seed (0–2147483647). Random if omitted."
+          }
+        }
+      }
+    },
+    "examples": [
+      {
+        "model": "ltx/2-5-fast-image-to-video",
+        "callBackUrl": "https://example.com/callback",
+        "input": {
+          "image_url": "https://static.aiquickdraw.com/tools/example/1795061456058_Q2aeF8S6.jpg",
+          "prompt": "The steam whistle shrieks and a thick plume of white steam bursts from the chimney. The red driving wheels begin to turn and the train slowly pulls away from the platform, heading down the track toward the misty mountains as clouds of steam roll across the wet stones and drift through the morning light. Sound: a loud, piercing steam whistle, rhythmic chugging that gradually speeds up, hissing steam and the metallic clank of wheels on the rails. Static camera, cinematic realism.",
+          "resolution": "1080p",
+          "fps": 24,
+          "duration": 10
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

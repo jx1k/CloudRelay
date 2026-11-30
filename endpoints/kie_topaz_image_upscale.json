@@ -1,0 +1,99 @@
+{
+  "name": "kie_topaz_image_upscale",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "topaz/image-upscale",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `topaz/image-upscale` for this endpoint",
+        "enum": [
+          "topaz/image-upscale"
+        ],
+        "examples": [
+          "topaz/image-upscale"
+        ],
+        "type": "string",
+        "const": "topaz/image-upscale"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "image_url": {
+            "description": "Url of the image to be upscaled (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 10.0MB)",
+            "examples": [
+              "https://static.aiquickdraw.com/tools/example/1762752805607_mErUj1KR.png"
+            ],
+            "type": "string"
+          },
+          "upscale_factor": {
+            "default": "2",
+            "description": "Factor to upscale the image by (e.g. 2 doubles width and height).",
+            "enum": [
+              "1",
+              "2",
+              "4"
+            ],
+            "examples": [
+              "2"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_url",
+          "upscale_factor"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

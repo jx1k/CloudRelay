@@ -1,0 +1,111 @@
+{
+  "name": "kie_kie_nsfw_moderation",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "kie/nsfw-moderation"
+        ],
+        "default": "kie/nsfw-moderation",
+        "description": "The model name. This endpoint must use `kie/nsfw-moderation`.",
+        "const": "kie/nsfw-moderation"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent.",
+        "example": "https://your-domain.com/api/callback"
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters. Provide `text`, `image_url`, or both.",
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 12000,
+            "description": "Text to review, such as a generation prompt. Any language, up to 12,000 characters. Provide `text`, `image_url`, or both.",
+            "examples": [
+              "A golden retriever leaping to catch a red frisbee in a sunny city park, a picnic blanket and a small wooden sign reading KIE in the background, warm afternoon light, photorealistic"
+            ]
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Publicly downloadable URL of one image to review. JPG, PNG, WEBP or GIF (for animated images, the first frame is reviewed), up to 20 MB and 50 megapixels. Provide `text`, `image_url`, or both.",
+            "examples": [
+              "https://static.aiquickdraw.com/tools/example/1795425260037_VHMjTFwE.jpg"
+            ]
+          },
+          "scene": {
+            "type": "string",
+            "enum": [
+              "adult",
+              "social",
+              "strict"
+            ],
+            "default": "social",
+            "description": "Moderation level: `adult`, `social` or `strict`. Defaults to `social`. `adult` allows adult content and blocks detected sexual content involving minors; `social` blocks nudity and explicit content and usually allows content that is only suggestive; `strict` blocks anything above `none`, including suggestive content. Detected sexual content involving minors is blocked in every scene.",
+            "examples": [
+              "social"
+            ]
+          }
+        }
+      }
+    },
+    "examples": [
+      {
+        "model": "kie/nsfw-moderation",
+        "callBackUrl": "https://your-domain.com/api/callback",
+        "input": {
+          "text": "A golden retriever leaping to catch a red frisbee in a sunny city park, a picnic blanket and a small wooden sign reading KIE in the background, warm afternoon light, photorealistic",
+          "image_url": "https://static.aiquickdraw.com/tools/example/1795425260037_VHMjTFwE.jpg",
+          "scene": "social"
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

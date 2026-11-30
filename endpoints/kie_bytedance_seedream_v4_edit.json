@@ -1,0 +1,152 @@
+{
+  "name": "kie_bytedance_seedream_v4_edit",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "bytedance/seedream-v4-edit",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `bytedance/seedream-v4-edit` for this endpoint",
+        "enum": [
+          "bytedance/seedream-v4-edit"
+        ],
+        "examples": [
+          "bytedance/seedream-v4-edit"
+        ],
+        "type": "string",
+        "const": "bytedance/seedream-v4-edit"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "The text prompt used to edit the image (Max length: 5000 characters)",
+            "examples": [
+              "Refer to this logo and create a single visual showcase for an outdoor sports brand named ‘KIE AI’. Display five branded items together in one image: a packaging bag, a hat, a carton box, a wristband, and a lanyard. Use blue as the main visual color, with a fun, simple, and modern style."
+            ],
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "image_urls": {
+            "description": "List of URLs of input images for editing. Presently, up to 10 image inputs are allowed. (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 30.0MB)",
+            "examples": [
+              [
+                "https://file.aiquickdraw.com/custom-page/akr/section-images/1757930552966e7f2on7s.png"
+              ]
+            ],
+            "items": {
+              "format": "uri",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "image_size": {
+            "default": "square_hd",
+            "description": "The size of the generated image. ",
+            "enum": [
+              "square",
+              "square_hd",
+              "portrait_4_3",
+              "portrait_3_2",
+              "portrait_16_9",
+              "landscape_4_3",
+              "landscape_3_2",
+              "landscape_16_9",
+              "landscape_21_9"
+            ],
+            "examples": [
+              "square_hd"
+            ],
+            "type": "string"
+          },
+          "image_resolution": {
+            "default": "1K",
+            "description": "Final image resolution is determined by combining image_size (aspect ratio) and image_resolution (pixel scale)..",
+            "enum": [
+              "1K",
+              "2K",
+              "4K"
+            ],
+            "examples": [
+              "1K"
+            ],
+            "type": "string"
+          },
+          "max_images": {
+            "default": 1,
+            "description": "Set this value (1–6) to cap how many images a single generation run can produce in one set—because they’re created in one shot rather than separate requests, you must also state the exact number you want in the prompt so both settings align. (Min: 1, Max: 6, Step: 1) (step: 1)",
+            "examples": [
+              1
+            ],
+            "maximum": 6,
+            "minimum": 1,
+            "type": "number"
+          },
+          "seed": {
+            "description": "Random seed for reproducible results. Integer, up to 1000000. Omit for a random seed.",
+            "maximum": 1000000,
+            "type": "integer"
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "prompt",
+          "image_urls"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

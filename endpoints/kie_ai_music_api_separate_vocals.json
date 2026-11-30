@@ -1,0 +1,268 @@
+{
+  "name": "kie_ai_music_api_separate_vocals",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "audio",
+      "type": "audio_url",
+      "path": "data.response.data[*].audio_url"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name to use for generation. Required field.",
+        "examples": [
+          "ai-music-api/separate-vocals"
+        ],
+        "enum": [
+          "ai-music-api/separate-vocals"
+        ],
+        "const": "ai-music-api/separate-vocals",
+        "default": "ai-music-api/separate-vocals"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://api.example.com/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task. Provide either task_id + audio_id, or audio_url alone.",
+        "oneOf": [
+          {
+            "title": "Separate using existing audio",
+            "required": [
+              "task_id",
+              "audio_id"
+            ],
+            "properties": {
+              "task_id": {
+                "type": "string",
+                "description": "Unique identifier of the music generation task. This should be a task_id returned from the Generate Music or Extend Music endpoint.",
+                "examples": [
+                  "5c79****be8e"
+                ]
+              },
+              "audio_id": {
+                "type": "string",
+                "description": "Unique identifier of the specific audio track to process for vocal separation. This ID is returned in the callBackUrl data after music generation completes.",
+                "examples": [
+                  "e231****-****-****-****-****8cadc7dc"
+                ]
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "audio_url"
+                  ]
+                }
+              ]
+            },
+            "type": "object"
+          },
+          {
+            "title": "Separate using user-uploaded audio",
+            "required": [
+              "audio_url"
+            ],
+            "properties": {
+              "audio_url": {
+                "type": "string",
+                "format": "uri",
+                "description": "Custom audio URL uploaded by the user. The maximum file size is 20MB.",
+                "examples": [
+                  "https://example.com/audio.mp3"
+                ]
+              },
+              "audio_id": {
+                "type": "string",
+                "description": "Unique identifier of the specific audio track to process for vocal separation. This ID is returned in the callBackUrl data after music generation completes. `audio_url` and `audio_id` are mutually exclusive; exactly one of them must be provided.",
+                "examples": [
+                  "e231****-****-****-****-****8cadc7dc"
+                ]
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "task_id"
+                  ]
+                },
+                {
+                  "required": [
+                    "audio_id"
+                  ]
+                }
+              ]
+            },
+            "type": "object"
+          }
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "separate_vocal",
+              "split_stem",
+              "split_stem_advanced"
+            ],
+            "default": "separate_vocal",
+            "description": "Separation type, options:\n\n- **separate_vocal**: Separate vocals and accompaniment, generating a vocal track and an instrumental track.\n- **split_stem**: Separate various instrument sounds, generating multiple instrument tracks.\n- **split_stem_advanced**: Advanced multi-track separation, supporting the specification of a particular instrument track to generate finer instrument tracks.",
+            "examples": [
+              "separate_vocal"
+            ]
+          },
+          "stem_name": {
+            "type": "string",
+            "enum": [
+              "Lead Vocal",
+              "Drum Kit",
+              "Kick",
+              "Snare",
+              "Risers",
+              "Bass",
+              "Backing Vocals",
+              "Piano",
+              "Electric Guitar",
+              "Percussion",
+              "String Section",
+              "Synth",
+              "Acoustic Guitar",
+              "Sound Effects",
+              "Synth Pad",
+              "Synth Bass",
+              "Guitar",
+              "Brass Section",
+              "Organ",
+              "Electronic Drum Kit",
+              "Lead Electric Guitar",
+              "Synth Keys",
+              "Rhythm Electric Guitar",
+              "Electric Piano",
+              "Upright Bass",
+              "Keyboards",
+              "Distorted Electric Guitar",
+              "Synth Strings",
+              "Synth Lead",
+              "Woodwinds",
+              "Rhythm Acoustic Guitar",
+              "Flute",
+              "Harp",
+              "Tambourine",
+              "Trumpet",
+              "Arpeggiator",
+              "Accordion",
+              "Fiddle",
+              "Pedal Steel Guitar",
+              "Synth Voice",
+              "Violin",
+              "Digital Piano",
+              "Synth Brass",
+              "Mandolin",
+              "Choir",
+              "Banjo",
+              "Bells",
+              "Clarinet",
+              "Tenor Saxophone",
+              "Trombone",
+              "Shaker",
+              "French Horn",
+              "Glockenspiel",
+              "Electric Bass",
+              "Cello",
+              "Timpani",
+              "Harmonica",
+              "Marimba",
+              "Vibraphone",
+              "Lap Steel Guitar",
+              "Saxophone",
+              "Orchestra",
+              "Horns",
+              "Cymbals",
+              "Hand Clap",
+              "Oboe",
+              "Celesta",
+              "Congas",
+              "Drone",
+              "Alto Saxophone",
+              "Double Bass",
+              "Ukulele",
+              "Harpsichord",
+              "Baritone Saxophone",
+              "Xylophone",
+              "Tuba",
+              "Bass Guitar",
+              "Whistle",
+              "Lead Guitar",
+              "Rhodes",
+              "808",
+              "Bongos",
+              "Bassoon",
+              "Cowbell",
+              "Viola",
+              "Sitar",
+              "Steel Drums",
+              "Piccolo",
+              "Theremin",
+              "Bagpipes",
+              "Hi-Hat",
+              "Music Box",
+              "Melodica",
+              "Tabla",
+              "Koto",
+              "Djembe",
+              "Taiko",
+              "Didgeridoo"
+            ],
+            "description": "Only used when `type` is `split_stem_advanced` to request a specific stem track/instrument name.",
+            "examples": [
+              "Piano"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

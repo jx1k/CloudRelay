@@ -1,0 +1,249 @@
+{
+  "name": "kie_kling_4_0_reference_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The name of the model used to generate the task. This field is required.\n\n- This endpoint requires the `kling-4.0/reference-to-video` model",
+        "enum": [
+          "kling-4.0/reference-to-video"
+        ],
+        "default": "kling-4.0/reference-to-video",
+        "examples": [
+          "kling-4.0/reference-to-video"
+        ],
+        "const": "kling-4.0/reference-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Input parameters for the generation task.",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Video description. Required. Maximum 8000 characters.\n\nUse `@` to mention assets uploaded in this request:\n- `@image_1`, `@image_2`, … map to `image_urls` in order (1-based)\n- `@video_1`, `@video_2`, … map to `video_urls`\n- `@name` maps to the `name` of an item in `elements` or `voices`\n\nEvery `@` mention must match an asset included in this request, otherwise the request is rejected. Mentions use longest-match against declared names. If the matched name ends with a letter, digit, or underscore, the next character cannot be a letter, digit, or underscore.",
+            "minLength": 1,
+            "maxLength": 8000,
+            "examples": [
+              "@Hero sits at the desk in @video_1, picks up the doll from @image_1, and greets using @Narrator"
+            ]
+          },
+          "duration": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 30,
+            "default": 5,
+            "description": "Output video duration in seconds. Integer from 3 to 30. Default: `5`."
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "default": "720p",
+            "description": "Output resolution. Default: `720p`.\n\n- `720p`: 1280×720 (16:9)\n- `1080p`: 1920×1080 (16:9)\n- `4k`: 3840×2160 (16:9)\n\nSizes for other aspect ratios scale accordingly. `4k` takes noticeably longer to generate (about 160 seconds for a 5-second video)."
+          },
+          "dynamic_range": {
+            "type": "string",
+            "enum": [
+              "sdr",
+              "hdr"
+            ],
+            "default": "sdr",
+            "description": "Dynamic range of the output video. Optional. Default: `sdr`.\n\n- `sdr`: standard dynamic range, H.264 8-bit MP4\n- `hdr`: high dynamic range, HEVC (H.265) 10-bit, BT.2020, HLG\n\n`hdr` only works with `resolution` set to `1080p` or `4k`; `720p` with `hdr` is rejected with a parameter error. HLG/HEVC playback is not supported by every browser, player, or transcoding pipeline and may look washed out or fail to play, so check your playback chain before using `hdr`. If a `4k` or `hdr` result cannot be produced at that spec, the task fails instead of falling back to 1080p SDR."
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "16:9",
+              "9:16",
+              "1:1",
+              "21:9",
+              "4:3",
+              "3:4"
+            ],
+            "description": "Output aspect ratio. Optional.\n\n- If omitted and any reference asset is provided, the model uses `auto`\n- If omitted and no reference asset is provided, the model uses `16:9`"
+          },
+          "image_urls": {
+            "type": "array",
+            "maxItems": 10,
+            "default": [],
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://"
+            },
+            "description": "Reference images, up to 10 publicly accessible URLs. Mention them in the prompt as `@image_1`, `@image_2`, … in array order. Each side must be 300–65536 pixels; aspect ratio 0.40–2.5."
+          },
+          "video_urls": {
+            "type": "array",
+            "maxItems": 5,
+            "default": [],
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://"
+            },
+            "description": "Reference videos, up to 5 clips, each 2–30 seconds. Mention them in the prompt as `@video_1`, `@video_2`, …. Reference videos plus video subjects in `elements` cannot exceed 5 in total. "
+          },
+          "keep_original_sound": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether to keep the original audio of the reference videos. Only takes effect when `video_urls` is provided. Default: `false`. If no reference video is provided, native audio is always generated."
+          },
+          "elements": {
+            "type": "array",
+            "maxItems": 7,
+            "default": [],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[一-龥A-Za-z0-9_]{1,20}$",
+                  "description": "The name used in the prompt as `@Hero`. 1–20 characters; Chinese, letters, digits, and underscore only. Must be unique across `elements` and `voices` (case-insensitive). Reserved names (case-insensitive, N is a number) cannot be used: `image_N`, `video_N`, `keyframe_N`, `object_N`, `audio_N`, `first_frame`, `last_frame`.",
+                  "examples": [
+                    "Hero"
+                  ]
+                },
+                "image_urls": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 4,
+                  "items": {
+                    "type": "string",
+                    "format": "uri",
+                    "pattern": "^https?://"
+                  },
+                  "description": "2–4 publicly accessible image URLs for an image subject. Cannot be used together with `video_url`. The first image is the primary view (front face or main angle); the rest are supporting views."
+                },
+                "video_url": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^https?://",
+                  "description": "Character video URL for a video subject. Cannot be used together with `image_urls`. One video, 3–8 seconds, a single continuous shot (no cuts), shortest side at least 700 pixels."
+                },
+                "tag": {
+                  "type": "string",
+                  "enum": [
+                    "character",
+                    "animal",
+                    "prop",
+                    "costume",
+                    "scene",
+                    "effect",
+                    "others"
+                  ],
+                  "description": "Subject category. Optional for image subjects — if omitted, it is inferred from the primary image. Video subjects are always `character`; any other value is rejected."
+                },
+                "description": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "description": "Optional subject description. Maximum 100 characters."
+                },
+                "voice_url": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^https?://",
+                  "description": "Optional reference audio bound to this subject. It cannot be mentioned with `@` on its own and does not count toward the `voices` quota. Only character subjects can bind audio: for image subjects `tag` must be `character` or omitted; for video subjects, if omitted and the video contains speech, that speech is used automatically."
+                }
+              }
+            },
+            "description": "Subjects used only for this task. Up to 7 items, of which at most 3 can be video subjects. Mention them in the prompt as `@name`. `image_urls`, `video_urls`, `elements`, and `voices` together cannot exceed 15 items."
+          },
+          "voices": {
+            "type": "array",
+            "maxItems": 3,
+            "default": [],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "audio_url"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "pattern": "^[一-龥A-Za-z0-9_]{1,20}$",
+                  "description": "The name used in the prompt as `@Narrator`. 1–20 characters; Chinese, letters, digits, and underscore only. Must be unique across `elements` and `voices` (case-insensitive). Reserved names (case-insensitive, N is a number) cannot be used: `image_N`, `video_N`, `keyframe_N`, `object_N`, `audio_N`, `first_frame`, `last_frame`.",
+                  "examples": [
+                    "Narrator"
+                  ]
+                },
+                "audio_url": {
+                  "type": "string",
+                  "format": "uri",
+                  "pattern": "^https?://",
+                  "description": "Publicly accessible reference audio URL. Required. The task fails if no usable voice can be detected."
+                }
+              }
+            },
+            "description": "Standalone voice references used only for this task. Up to 3 items. Mention them in the prompt as `@name`. Audio bound on a subject via `voice_url` is separate and does not count toward this quota."
+          }
+        }
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

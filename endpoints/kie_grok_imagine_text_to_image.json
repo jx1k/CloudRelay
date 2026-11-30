@@ -1,0 +1,118 @@
+{
+  "name": "kie_grok_imagine_text_to_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "grok-imagine/text-to-image"
+        ],
+        "default": "grok-imagine/text-to-image",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `grok-imagine/text-to-image` for this endpoint",
+        "examples": [
+          "grok-imagine/text-to-image"
+        ],
+        "const": "grok-imagine/text-to-image"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive image generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when image generation completes\n- Callback includes generated image URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing image results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the image generation task",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Text prompt describing the desired image. Required field.\n\n- Should be detailed and specific about the desired visual elements\n- Describe composition, style, lighting, mood, and other visual details\n- Maximum length: 5000 characters\n- Supports English language prompts",
+            "examples": [
+              "Cinematic portrait of a woman sitting by a vinyl record player, retro living room background, soft ambient lighting, warm earthy tones, nostalgic 1970s wardrobe, reflective mood, gentle film grain texture, shallow depth of field, vintage editorial photography style."
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "description": "Required. Aspect ratio of the output image: 2:3, 3:2, 1:1, 16:9, 9:16.",
+            "enum": [
+              "2:3",
+              "3:2",
+              "1:1",
+              "16:9",
+              "9:16"
+            ],
+            "examples": [
+              "3:2"
+            ]
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          },
+          "enable_pro": {
+            "type": "boolean",
+            "description": "Controls the request processing strategy.  \n  - `false`: Corresponds to **speed mode**. The system prioritizes response time and throughput, suitable for latency-sensitive scenarios.  \n  - `true`: Corresponds to **quality mode**. The system prioritizes processing quality and precision, suitable for scenarios requiring higher accuracy."
+          }
+        },
+        "required": [
+          "prompt",
+          "aspect_ratio"
+        ]
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "examples": [
+      {
+        "model": "grok-imagine/text-to-image",
+        "callBackUrl": "https://your-domain.com/api/callback",
+        "input": {
+          "prompt": "Cinematic portrait of a woman sitting by a vinyl record player, retro living room background, soft ambient lighting, warm earthy tones, nostalgic 1970s wardrobe, reflective mood, gentle film grain texture, shallow depth of field, vintage editorial photography style.",
+          "aspect_ratio": "3:2"
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

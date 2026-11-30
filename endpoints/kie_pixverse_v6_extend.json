@@ -1,0 +1,206 @@
+{
+  "name": "kie_pixverse_v6_extend",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The name of the model used for the generation task. Required field.",
+        "enum": [
+          "pixverse-v6/extend"
+        ],
+        "default": "pixverse-v6/extend",
+        "examples": [
+          "pixverse-v6/extend"
+        ],
+        "const": "pixverse-v6/extend"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The callback URL to receive the completion notification of the generation task. Optional, but recommended for production environments.\n\nAfter the task generation is completed, the system will push the task status and results to this URL via POST request\n\nThe callback content includes the URL of the generated content and task-related information\n\nYour callback API must support POST requests and JSON-formatted request bodies\n\nAlternatively, you can actively poll the task status by calling the task details API",
+        "examples": [
+          "https://example.com/callback"
+        ]
+      },
+      "input": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "description": "Generate prompt, cannot be empty, length is limited to 3-5000 characters.",
+                "minLength": 3,
+                "maxLength": 5000,
+                "examples": [
+                  "A cat walking on the beach at sunset"
+                ]
+              },
+              "duration": {
+                "type": "integer",
+                "description": "Generated video duration in seconds. Current validation range is 1-15.",
+                "minimum": 1,
+                "maximum": 15,
+                "examples": [
+                  5
+                ]
+              },
+              "quality": {
+                "type": "string",
+                "description": "Resolution.",
+                "enum": [
+                  "360p",
+                  "540p",
+                  "720p",
+                  "1080p"
+                ],
+                "examples": [
+                  "1080p"
+                ]
+              },
+              "generate_audio_switch": {
+                "type": "boolean",
+                "description": "Whether to generate audio. ",
+                "examples": [
+                  false
+                ]
+              },
+              "seed": {
+                "type": "integer",
+                "description": "Required. Random seed, 0–2147483647.",
+                "minimum": 0,
+                "maximum": 2147483647,
+                "examples": [
+                  42
+                ]
+              },
+              "taskId": {
+                "type": "string",
+                "description": "The taskId of the parent video task to be extended. The parent task must belong to the current user, be undeleted, and have a status of success. Must be a successful PixVerse V6 task of your account. Please be aware that video_url and taskId are mutually exclusive — only one parameter may be submitted.",
+                "examples": [
+                  "task_abc123456"
+                ]
+              }
+            },
+            "title": "TaskId",
+            "description": "Input parameters for the generation task",
+            "required": [
+              "prompt",
+              "duration",
+              "quality",
+              "seed",
+              "taskId"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "description": "Generate prompt, cannot be empty, length is limited to 3-5000 characters.",
+                "minLength": 3,
+                "maxLength": 5000,
+                "examples": [
+                  "A cat walking on the beach at sunset"
+                ]
+              },
+              "duration": {
+                "type": "integer",
+                "description": "Generated video duration in seconds. Current validation range is 1-15.",
+                "minimum": 1,
+                "maximum": 15,
+                "examples": [
+                  5
+                ]
+              },
+              "quality": {
+                "type": "string",
+                "description": "Resolution.",
+                "enum": [
+                  "360p",
+                  "540p",
+                  "720p",
+                  "1080p"
+                ],
+                "examples": [
+                  "1080p"
+                ]
+              },
+              "generate_audio_switch": {
+                "type": "boolean",
+                "description": "Whether to generate audio. ",
+                "examples": [
+                  false
+                ]
+              },
+              "seed": {
+                "type": "integer",
+                "description": "Required. Random seed, 0–2147483647.",
+                "minimum": 0,
+                "maximum": 2147483647,
+                "examples": [
+                  42
+                ]
+              },
+              "video_url": {
+                "type": "string",
+                "description": "To extend the video, please supply the URL. Please be aware that video_url and taskId are mutually exclusive — only one parameter may be submitted."
+              }
+            },
+            "description": "Input parameters for the generation task",
+            "required": [
+              "prompt",
+              "duration",
+              "quality",
+              "seed",
+              "video_url"
+            ],
+            "title": "Video"
+          }
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

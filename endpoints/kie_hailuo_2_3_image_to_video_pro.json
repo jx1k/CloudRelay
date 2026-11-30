@@ -1,0 +1,122 @@
+{
+  "name": "kie_hailuo_2_3_image_to_video_pro",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "hailuo/2-3-image-to-video-pro"
+        ],
+        "default": "hailuo/2-3-image-to-video-pro",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `hailuo/2-3-image-to-video-pro` for this endpoint",
+        "examples": [
+          "hailuo/2-3-image-to-video-pro"
+        ],
+        "const": "hailuo/2-3-image-to-video-pro"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "Text prompt describing the desired video animation (Max length: 5000 characters)",
+            "type": "string",
+            "maxLength": 5000,
+            "examples": [
+              "A graceful geisha performs a traditional Japanese dance indoors. She wears a luxurious red kimono with golden floral embroidery, white obi belt, and white tabi socks. Soft and elegant hand movements, expressive pose, sleeves flowing naturally. Scene set in a Japanese tatami room with warm ambient lighting, shoji paper sliding doors, and cherry blossom branches hanging in the foreground. Cinematic, soft depth of field, high detail fabric texture, hyper-realistic, smooth motion."
+            ]
+          },
+          "image_url": {
+            "description": "Input image to animate (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 10.0MB)",
+            "type": "string",
+            "examples": [
+              "https://file.aiquickdraw.com/custom-page/akr/section-images/1761736831884xl56xfiw.webp"
+            ]
+          },
+          "duration": {
+            "description": "Required. The duration of the video in seconds. 10 seconds videos are not supported for 1080p resolution.",
+            "type": "string",
+            "enum": [
+              "6",
+              "10"
+            ],
+            "examples": [
+              "6"
+            ]
+          },
+          "resolution": {
+            "description": "Required. The resolution of the generated video.",
+            "type": "string",
+            "enum": [
+              "768P",
+              "1080P"
+            ],
+            "examples": [
+              "768P"
+            ]
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "prompt",
+          "image_url",
+          "duration",
+          "resolution"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

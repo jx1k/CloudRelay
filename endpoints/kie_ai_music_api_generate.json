@@ -1,0 +1,256 @@
+{
+  "name": "kie_ai_music_api_generate",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "audio",
+      "type": "audio_url",
+      "path": "data.response.data[*].audio_url"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name to use for generation. Required field.",
+        "examples": [
+          "ai-music-api/generate"
+        ],
+        "enum": [
+          "ai-music-api/generate"
+        ],
+        "const": "ai-music-api/generate",
+        "default": "ai-music-api/generate"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, poll GET /api/v1/jobs/recordInfo?taskId=... (see [Get Task Details](/market/common/get-task-detail)). For Suno audio tasks the tracks are in data.response.data[] (audio_url, stream_audio_url, image_url, id, duration).\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://api.example.com/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "A description of the desired audio content. Optional.\n- Custom mode (`custom_mode=true`): When provided, the prompt is used strictly as lyrics and sung in the generated track. Character limits by model:\n  - V4: Maximum 3000 characters\n  - V4_5, V4_5PLUS, V4_5ALL, V5_5, V5: Maximum 5000 characters\n- Non-custom mode (`custom_mode=false`): When provided, the prompt serves as the core idea. Lyrics are generated automatically based on it and do not strictly match the input. Maximum 3000 characters.\n`prompt` is not required. In non-custom mode, provide at least one of `image_urls`, `video_urls`, `audio_urls`, `midi_urls`, `style`, or `lyrics`. In custom mode, provide at least one of `style`, `lyrics`, or `negative_tags`. Generation is rejected if all related inputs are empty.",
+            "examples": [
+              "A calm and relaxing piano track with soft melodies"
+            ]
+          },
+          "style": {
+            "type": "string",
+            "description": "Music style specification for the generated audio.\n- Character limits by model:\n  - **V4** (Discontinued): Maximum 200 characters\n  - **V4_5 and V4_5PLUS** (Discontinued): Maximum 1000 characters\n  - **V4_5ALL** (Discontinued): Maximum 1000 characters\n  - **V5_5 and V5** (Discontinued): Maximum 1000 characters\n  - **V6, V6_MINI, and V6_WILD**: Maximum 1000 characters\n- Common examples: Jazz, Classical, Electronic, Pop, Rock, Hip-hop, etc.",
+            "examples": [
+              "Classical"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "description": "Title for the generated music track.\n- Required in Custom Mode (`custom_mode: true`).\n- Max length: 80 characters.\n- Will be displayed in player interfaces and filenames.",
+            "examples": [
+              "Peaceful Piano Meditation"
+            ]
+          },
+          "custom_mode": {
+            "type": "boolean",
+            "description": "Determines whether advanced parameter customization is enabled.\n- If `true`: Allows detailed control\n- If `false`: Simplified mode",
+            "examples": [
+              true
+            ]
+          },
+          "instrumental": {
+            "type": "boolean",
+            "description": "Whether to generate instrumental music (no vocals). See Parameter Details for the fields required in each mode.",
+            "examples": [
+              true
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "Required. Use V6, V6_MINI or V6_WILD.\n- **`V6_WILD`**: Pushes creative boundaries for bolder, more distinctive musical expression.\n- **`V6_MINI`**: Lightweight and fast, balancing quality and speed for effortless creation.\n- **`V6`**: Greater musical expression with more natural vocals and richer details.",
+            "enum": [
+              "V4",
+              "V4_5",
+              "V4_5PLUS",
+              "V4_5ALL",
+              "V5",
+              "V5_5",
+              "V6",
+              "V6_MINI",
+              "V6_WILD"
+            ],
+            "examples": [
+              "V6"
+            ]
+          },
+          "negative_tags": {
+            "type": "string",
+            "description": "Music styles or traits to exclude from the generated audio. Optional. Use to avoid specific styles.",
+            "examples": [
+              "Heavy Metal, Upbeat Drums"
+            ]
+          },
+          "vocal_gender": {
+            "type": "string",
+            "description": "Vocal gender preference. Optional. Use `m` for male and `f` for female. This parameter is only effective when `custom_mode` is true. In practice, it only increases probability and cannot guarantee male/female voice instructions are followed.",
+            "enum": [
+              "m",
+              "f"
+            ],
+            "examples": [
+              "m"
+            ]
+          },
+          "style_weight": {
+            "type": "number",
+            "description": "Only available when Custom Mode (`custom_mode: true`) is enabled. Strength of adherence to the specified style. Optional. Range 0–1, up to 2 decimal places.",
+            "minimum": 0,
+            "maximum": 1,
+            "multipleOf": 0.01,
+            "examples": [
+              0.65
+            ]
+          },
+          "weirdness_constraint": {
+            "type": "number",
+            "description": "Only available when Custom Mode (`custom_mode: true`) is enabled. Controls experimental/creative deviation. Optional. Range 0–1, up to 2 decimal places.",
+            "minimum": 0,
+            "maximum": 1,
+            "multipleOf": 0.01,
+            "examples": [
+              0.65
+            ]
+          },
+          "audio_weight": {
+            "type": "number",
+            "description": "Only available when Custom Mode (`custom_mode: true`) is enabled. Relative weight of audio features. Optional. Range 0–1, up to 2 decimal places.\n- `audio_weight` is not supported when there are no vocals",
+            "minimum": 0,
+            "maximum": 1,
+            "multipleOf": 0.01,
+            "examples": [
+              0.65
+            ]
+          },
+          "persona_id": {
+            "type": "string",
+            "description": "Persona ID or Voice ID to apply to the generated music. Optional. Use this to apply a specific persona style to your music generation.\n\nTo generate a Persona ID, use the [Generate Persona](https://docs.kie.ai/suno-api/generate-persona) endpoint to create a personalized music Persona based on generated music.\n\nTo generate a Voice ID, use the [Generate Voice](https://docs.kie.ai/suno-api/suno-voice-generate) endpoint.",
+            "examples": [
+              "persona_123"
+            ]
+          },
+          "persona_model": {
+            "type": "string",
+            "enum": [
+              "style_persona",
+              "voice_persona"
+            ],
+            "description": "Persona model. Only available for V5 (Discontinued), V5.5 (Discontinued), V6, V6_MINI, and V6_WILD."
+          },
+          "duration": {
+            "type": "number",
+            "examples": [
+              20
+            ],
+            "minimum": 10,
+            "maximum": 360,
+            "description": "Target length in seconds (10–360). Optional; if omitted, the model chooses the length. Only valid when `custom_mode` is true and the model is V5_5 (Discontinued), V6, V6_MINI, or V6_WILD."
+          },
+          "image_urls": {
+            "type": "array",
+            "description": "Image references. Only effective when `custom_mode=false`.\n- Optional\n- Up to 5 images; each image must not exceed 10 MB\n- Supported formats: `jpeg`, `png`, `webp`, and `bmp`",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 5
+          },
+          "variety": {
+            "type": "number",
+            "default": 1,
+            "examples": [
+              1
+            ],
+            "minimum": 0,
+            "maximum": 4,
+            "multipleOf": 1,
+            "description": "Only available when Custom Mode (`custom_mode: true`) is enabled. Controls the diversity and stylistic variation of generated results. Optional. Range 0–4, integer, default 1.\n\n- **`0`**: off (exact style) — fully off, strictly the same style\n- **`1`**: normal (balanced variety) — default, balances stability and diversity\n- **`2`**: high (distinct styles) — produces results with clearly different styles\n- **`3`**: extra (bold exploration) — higher variation, encourages bold exploration of different styles\n- **`4`**: max (unreasonably varied) — maximum diversity; results may differ in style very significantly"
+          },
+          "lyrics": {
+            "type": "string",
+            "description": "Lyrics for the generated audio. Optional.\n- V6: Maximum 5000 characters.\n- When `custom_mode=true`, `lyrics` is used as lyrics first; if `lyrics` is not provided, `prompt` is used as lyrics.\n- When `custom_mode=false`, `lyrics` is used as a lyrics attachment and can be used together with the audio description in `prompt`."
+          },
+          "audio_urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Audio references. Only effective when `custom_mode=false`.\n- Optional\n- Audio duration must be between 6 seconds and 30 minutes; each audio file must not exceed 500 MB"
+          },
+          "video_urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Video references. Only effective when `custom_mode=false`.\n- Optional\n- Up to 1 video file; each file must not exceed 100 MB, duration must not exceed 241 seconds, with no minimum duration\n- Supported formats: mp4, mov, and webm",
+            "maxItems": 1
+          },
+          "midi_urls": {
+            "type": "array",
+            "maxItems": 1,
+            "description": "MIDI references. Only effective when `custom_mode=false`.\n- Optional\n- Currently up to 1 MIDI file; multiple MIDI files in one request are not supported\n- Supported formats: `mid`, `midi`\n- Each file must not exceed 256 KB and must start with the standard `MThd\\x00\\x00\\x00\\x06` header\n- Only supported by `V6_WILD`; if another model is passed, it will be switched to `V6_WILD`",
+            "items": {
+              "type": "string"
+            },
+            "examples": [
+              [
+                "https://example.com/midi/reference.mid"
+              ]
+            ]
+          }
+        },
+        "required": [
+          "custom_mode",
+          "instrumental",
+          "model"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

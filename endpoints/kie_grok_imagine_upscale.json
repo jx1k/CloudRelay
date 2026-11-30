@@ -1,0 +1,104 @@
+{
+  "name": "kie_grok_imagine_upscale",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "grok-imagine/upscale"
+        ],
+        "default": "grok-imagine/upscale",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `grok-imagine/upscale` for this endpoint",
+        "examples": [
+          "grok-imagine/upscale"
+        ],
+        "const": "grok-imagine/upscale"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive video upscaling task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when upscaling completes\n- Callback includes generated upscaled video URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing video results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the video upscaling task",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "description": "Task ID from a previously successful video generation task. Required field.\n\n- task_id must be a successful grok-imagine/text-to-video or grok-imagine/image-to-video task.\n- The original video generation must have completed successfully\n- Only Kie AI–generated task IDs are supported",
+            "maxLength": 100,
+            "examples": [
+              "task_grok_12345678"
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "default": "720p",
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "description": "Video generation resolution."
+          }
+        },
+        "required": [
+          "task_id"
+        ]
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "examples": [
+      {
+        "model": "grok-imagine/upscale",
+        "callBackUrl": "https://your-domain.com/api/callback",
+        "input": {
+          "task_id": "task_grok_12345678"
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

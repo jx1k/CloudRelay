@@ -1,0 +1,155 @@
+{
+  "name": "kie_google_nano_banana_edit",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "google/nano-banana-edit",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `google/nano-banana-edit` for this endpoint",
+        "enum": [
+          "google/nano-banana-edit"
+        ],
+        "examples": [
+          "google/nano-banana-edit"
+        ],
+        "type": "string",
+        "const": "google/nano-banana-edit"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "The prompt for image editing (Max length: 20000 characters)",
+            "examples": [
+              "turn this photo into a character figure. Behind it, place a box with the character’s image printed on it, and a computer showing the Blender modeling process on its screen. In front of the box, add a round plastic base with the character figure standing on it. set the scene indoors if possible"
+            ],
+            "maxLength": 20000,
+            "type": "string"
+          },
+          "image_urls": {
+            "description": "List of URLs of input images for editing,up to 10 images. (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 10.0MB)",
+            "examples": [
+              [
+                "https://file.aiquickdraw.com/custom-page/akr/section-images/1756223420389w8xa2jfe.png"
+              ]
+            ],
+            "items": {
+              "format": "uri",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "output_format": {
+            "default": "png",
+            "description": "Output format for the images",
+            "enum": [
+              "png",
+              "jpeg"
+            ],
+            "examples": [
+              "png"
+            ],
+            "type": "string"
+          },
+          "aspect_ratio": {
+            "description": "Aspect ratio of the output image. Set this field explicitly.",
+            "enum": [
+              "1:1",
+              "9:16",
+              "16:9",
+              "3:4",
+              "4:3",
+              "3:2",
+              "2:3",
+              "5:4",
+              "4:5",
+              "21:9",
+              "auto"
+            ],
+            "examples": [
+              "1:1"
+            ],
+            "type": "string"
+          },
+          "image_size": {
+            "default": "1:1",
+            "deprecated": true,
+            "description": "The aspect ratio of the generated image (this parameter has been replaced by aspect_ratio; please use the latest aspect_ratio parameter).",
+            "enum": [
+              "1:1",
+              "9:16",
+              "16:9",
+              "3:4",
+              "4:3",
+              "3:2",
+              "2:3",
+              "5:4",
+              "4:5",
+              "21:9",
+              "auto"
+            ],
+            "examples": [
+              "1:1"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "image_urls"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

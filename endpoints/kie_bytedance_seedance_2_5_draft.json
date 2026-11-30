@@ -1,0 +1,108 @@
+{
+  "name": "kie_bytedance_seedance_2_5_draft",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `bytedance/seedance-2-5-draft` for this endpoint",
+        "enum": [
+          "bytedance/seedance-2-5-draft"
+        ],
+        "default": "bytedance/seedance-2-5-draft",
+        "examples": [
+          "bytedance/seedance-2-5-draft"
+        ],
+        "const": "bytedance/seedance-2-5-draft"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "draft_task_id": {
+            "type": "string",
+            "description": "task id from model seedance 2.5 generation task. Valid for 7 days from draft creation."
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "1080p",
+              "4k"
+            ],
+            "description": "Output video resolution. Supports 1080p or 4k (native 4K). Defaults to 1080p."
+          },
+          "output_format": {
+            "type": "string",
+            "description": "ouput video format.",
+            "enum": [
+              "mp4",
+              "mov"
+            ]
+          },
+          "return_last_frame": {
+            "type": "boolean",
+            "description": "Whether to also return the last frame of the generated video as a JPEG (in resultJson.lastFrameUrl). Default false.",
+            "default": false
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "draft_task_id",
+          "resolution"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

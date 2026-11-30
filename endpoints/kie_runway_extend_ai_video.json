@@ -1,0 +1,106 @@
+{
+  "name": "kie_runway_extend_ai_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "Model name. Fixed: runway/extend-ai-video.",
+        "default": "runway/extend-ai-video",
+        "examples": [
+          "runway/extend-ai-video"
+        ],
+        "enum": [
+          "runway/extend-ai-video"
+        ],
+        "const": "runway/extend-ai-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "The URL to receive AI video extension task completion updates. Required for all video extension requests.\n\n- System will POST task status and results to this URL when video extension completes\n- Callback includes extended video URLs, cover images, and task information\n- Your callback endpoint should accept POST requests with JSON payload containing extension results\n- For detailed callback format and implementation guide, see [Video Extension Callbacks](https://docs.kie.ai/runway-api/extend-ai-video-callbacks)\n- Alternatively, poll Get Task Details (/market/common/get-task-detail).\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://api.example.com/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "prompt",
+          "quality"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "description": "Unique identifier of the original video generation task. Must be a valid task ID from a previously generated video.",
+            "examples": [
+              "ee603959-debb-48d1-98c4-a6d1c717eba6"
+            ]
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Descriptive text that guides the continuation of the video. Explain what actions, movements, or developments should happen next. Be specific but maintain consistency with the original video content.",
+            "examples": [
+              "The cat continues dancing with more energy and excitement, spinning around with colorful light effects intensifying"
+            ]
+          },
+          "quality": {
+            "type": "string",
+            "description": "Video resolution, optional values are 720p or 1080p. ",
+            "examples": [
+              "720p"
+            ]
+          },
+          "watermark": {
+            "type": "string",
+            "description": "Video watermark text content. An empty string indicates no watermark, while a non-empty string will display the specified text as a watermark in the bottom right corner of the video.",
+            "examples": [
+              "kie.ai"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

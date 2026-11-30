@@ -1,0 +1,142 @@
+{
+  "name": "kie_happyhorse_1_1_reference_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "happyhorse-1-1/reference-to-video"
+        ],
+        "default": "happyhorse-1-1/reference-to-video",
+        "description": "The model name used for generation. This endpoint must use `happyhorse-1-1/reference-to-video`.",
+        "const": "happyhorse-1-1/reference-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Input parameters for the generation task.",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "A description of the desired elements and visual style for the generated video.  Input in any language is supported. Up to 5,000 characters.  Use \"[Image 1]\", \"[Image 2]\" to refer to the images in reference_image, in the same order. When using a reference, specify the object in the image, such as \"the woman in a red qipao in [Image 1]\".",
+            "maxLength": 5000,
+            "examples": [
+              "A cat running on the grass"
+            ]
+          },
+          "reference_image": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "The URL  of a reference image. \nImage requirements: \n1. Formats: JPEG, JPG, PNG, WEBP. \n2. Resolution: The shortest side must be at least 400 pixels. A clear image with a resolution of 720P or higher is recommended. Avoid using images that are too small, blurry, or overly compressed, as this can degrade the output quality. \n3. Maximum file size: 20 MB.",
+            "maxItems": 9,
+            "examples": [
+              [
+                "https://static.aiquickdraw.com/tools/example/1782114387854_IufKnPxR.png"
+              ]
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "description": "The resolution tier of the generated video.\nOptions: 720p; 1080p",
+            "default": "1080p",
+            "examples": [
+              "1080p"
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "enum": [
+              "16:9",
+              "9:16",
+              "3:4",
+              "4:3",
+              "4:5",
+              "5:4",
+              "1:1",
+              "9:21",
+              "21:9"
+            ],
+            "description": "The aspect ratio of the generated video.\nOptions: 16:9; 9:16; 3:4; 4:3; 4:5; 5:4; 1:1; 9:21; 21:9",
+            "default": "16:9",
+            "examples": [
+              "16:9"
+            ]
+          },
+          "duration": {
+            "type": "number",
+            "description": "The duration of the generated video, in seconds. Value range: An integer from 3 to 15.",
+            "minimum": 3,
+            "maximum": 15,
+            "multipleOf": 1,
+            "default": 5,
+            "examples": [
+              5
+            ]
+          }
+        },
+        "required": [
+          "prompt",
+          "reference_image"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

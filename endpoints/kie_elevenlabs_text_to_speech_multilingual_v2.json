@@ -1,0 +1,181 @@
+{
+  "name": "kie_elevenlabs_text_to_speech_multilingual_v2",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "audio",
+      "type": "audio_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "elevenlabs/text-to-speech-multilingual-v2"
+        ],
+        "default": "elevenlabs/text-to-speech-multilingual-v2",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `elevenlabs/text-to-speech-multilingual-v2` for this endpoint",
+        "examples": [
+          "elevenlabs/text-to-speech-multilingual-v2"
+        ],
+        "const": "elevenlabs/text-to-speech-multilingual-v2"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "text": {
+            "description": "The text to convert to speech (Max length: 5000 characters)",
+            "type": "string",
+            "maxLength": 5000,
+            "examples": [
+              "Unlock powerful API with Kie.ai! Affordable, scalable API integration, free trial playground, and secure, reliable performance."
+            ]
+          },
+          "voice": {
+            "type": "string",
+            "description": "Voice ID from the list below. You can preview a voice by opening https://static.aiquickdraw.com/elevenlabs/voice/<voice_id>.mp3 in your browser (replace <voice_id> with the actual voice ID). For example: https://static.aiquickdraw.com/elevenlabs/voice/N2lVS1w4EtoT3dr4eOWO.mp3\n\nAvailable voices:\n\npNInz6obpgDQGcFmaJgB - Adam - Dominant, Firm\nXb7hH8MSUJpSbSDYk0k2 - Alice - Clear, Engaging Educator\npqHfZKP75CvOlQylNhV4 - Bill - Wise, Mature, Balanced\nnPczCjzI2devNBz1zQrb - Brian - Deep, Resonant and Comforting\nN2lVS1w4EtoT3dr4eOWO - Callum - Husky Trickster\nIKne3meq5aSn9XLyUdCD - Charlie - Deep, Confident, Energetic\niP95p4xoKVk53GoZ742B - Chris - Charming, Down-to-Earth\nonwK4e9ZLuTAKqWW03F9 - Daniel - Steady Broadcaster\ncjVigY5qzO86Huf0OWal - Eric - Smooth, Trustworthy\nJBFqnCBsd6RMkjVDRZzb - George - Warm, Captivating Storyteller\nSOYHLrjzK2X1ezoPC6cr - Harry - Fierce Warrior\ncgSgspJ2msm6clMCkdW9 - Jessica - Playful, Bright, Warm\nFGY2WhTYpPnrIDTdsKH5 - Laura - Enthusiast, Quirky Attitude\nTX3LPaxmHKxFdv7VOQHJ - Liam - Energetic, Social Media Creator\npFZP5JQG7iQjIQuC4Bku - Lily - Velvety Actress\nXrExE9yKIg1WjnnlVkGX - Matilda - Knowledgable, Professional\nSAz9YHcvj6GT2YYXdXww - River - Relaxed, Neutral, Informative\nCwhRBWXzGAHq8TQ4Fs17 - Roger - Laid-Back, Casual, Resonant\nEXAVITQu4vr4xnSDxMaL - Sarah - Mature, Reassuring, Confident\nbIHbv24MWmeRgasZH58o - Will - Relaxed Optimist\nhpp4J3VqNfWAUOO0d1Us - Bella - Professional, Bright, Warm",
+            "enum": [
+              "pNInz6obpgDQGcFmaJgB",
+              "Xb7hH8MSUJpSbSDYk0k2",
+              "pqHfZKP75CvOlQylNhV4",
+              "nPczCjzI2devNBz1zQrb",
+              "N2lVS1w4EtoT3dr4eOWO",
+              "IKne3meq5aSn9XLyUdCD",
+              "iP95p4xoKVk53GoZ742B",
+              "onwK4e9ZLuTAKqWW03F9",
+              "cjVigY5qzO86Huf0OWal",
+              "JBFqnCBsd6RMkjVDRZzb",
+              "SOYHLrjzK2X1ezoPC6cr",
+              "cgSgspJ2msm6clMCkdW9",
+              "FGY2WhTYpPnrIDTdsKH5",
+              "TX3LPaxmHKxFdv7VOQHJ",
+              "pFZP5JQG7iQjIQuC4Bku",
+              "XrExE9yKIg1WjnnlVkGX",
+              "SAz9YHcvj6GT2YYXdXww",
+              "CwhRBWXzGAHq8TQ4Fs17",
+              "EXAVITQu4vr4xnSDxMaL",
+              "bIHbv24MWmeRgasZH58o",
+              "hpp4J3VqNfWAUOO0d1Us"
+            ],
+            "examples": [
+              "EXAVITQu4vr4xnSDxMaL"
+            ]
+          },
+          "stability": {
+            "description": "Voice stability (0-1) (Min: 0, Max: 1, Step: 0.01)",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.5,
+            "examples": [
+              0.5
+            ]
+          },
+          "similarity_boost": {
+            "description": "Similarity boost (0-1) (Min: 0, Max: 1, Step: 0.01)",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0.75,
+            "examples": [
+              0.75
+            ]
+          },
+          "style": {
+            "description": "Style exaggeration (0-1) (Min: 0, Max: 1, Step: 0.01)",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0,
+            "examples": [
+              0
+            ]
+          },
+          "speed": {
+            "description": "Speech speed (0.7-1.2). Values below 1.0 slow down the speech, above 1.0 speed it up. Extreme values may affect quality. (Min: 0.7, Max: 1.2, Step: 0.01)",
+            "type": "number",
+            "minimum": 0.7,
+            "maximum": 1.2,
+            "default": 1,
+            "examples": [
+              1
+            ]
+          },
+          "language_code": {
+            "description": "Language code (ISO 639-1) of the text, for example `en`. Optional. (Max length: 500 characters)",
+            "type": "string",
+            "maxLength": 500,
+            "examples": [
+              ""
+            ]
+          }
+        },
+        "required": [
+          "text",
+          "voice"
+        ],
+        "x--orders": [
+          "text",
+          "voice",
+          "stability",
+          "similarity_boost",
+          "style",
+          "speed",
+          "language_code"
+        ],
+        "x--ignore-properties": []
+      }
+    },
+    "x--orders": [
+      "model",
+      "callBackUrl",
+      "input"
+    ],
+    "x--ignore-properties": []
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

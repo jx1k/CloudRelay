@@ -1,0 +1,105 @@
+{
+  "name": "kie_grok_imagine_image_2_0_segment_map",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "result",
+      "type": "object",
+      "path": "data.response.resultObject"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "grok-imagine-image-2-0/segment-map"
+        ],
+        "default": "grok-imagine-image-2-0/segment-map",
+        "description": "The model name used for generation. This field is required. This endpoint must use the `grok-imagine-image-2-0/segment-map` model.",
+        "examples": [
+          "grok-imagine-image-2-0/segment-map"
+        ],
+        "const": "grok-imagine-image-2-0/segment-map"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent.",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "description": "Input parameters for the segment map task.",
+        "oneOf": [
+          {
+            "title": "task_id",
+            "type": "object",
+            "required": [
+              "task_id"
+            ],
+            "properties": {
+              "task_id": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The ID of an existing task. Required. ",
+                "examples": [
+                  "task_grok_imagine_1765180586443"
+                ]
+              }
+            }
+          },
+          {
+            "title": "image_url",
+            "type": "object",
+            "required": [
+              "image_url"
+            ],
+            "properties": {
+              "image_url": {
+                "type": "string",
+                "format": "uri",
+                "description": "The URL of the reference image."
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

@@ -1,0 +1,274 @@
+{
+  "name": "kie_kling_3_0_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "kling-3.0/video"
+        ],
+        "default": "kling-3.0/video",
+        "description": "The model name. Must be kling-3.0/video.",
+        "examples": [
+          "kling-3.0/video"
+        ],
+        "const": "kling-3.0/video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Required when multi_shots is false. Up to 2,500 characters.",
+            "examples": [
+              "In a bright rehearsal room, sunlight streams through the window@element_dog"
+            ]
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "First and last frame image URLs. Optional; not required when using kling_elements. When multi_shots is false: if length is 2, index 0 is the first frame and index 1 is the last frame; if length is 1, the array item serves as the first frame. When multi_shots is true: only the first frame is supported.",
+            "examples": [
+              [
+                "https://static.aiquickdraw.com/tools/example/1764851002741_i0lEiI8I.png"
+              ]
+            ]
+          },
+          "sound": {
+            "type": "boolean",
+            "description": "Required. Whether to generate audio (speech, sound effects, ambience) with the video. Affects price.",
+            "examples": [
+              true
+            ]
+          },
+          "duration": {
+            "type": "string",
+            "description": "Required. Video duration in seconds, 3–15 (string, e.g. \"5\"). In multi-shot mode, output length and billing follow the sum of multi_prompt[].duration (3–15 s); set duration to the same total.",
+            "enum": [
+              "3",
+              "4",
+              "5",
+              "6",
+              "7",
+              "8",
+              "9",
+              "10",
+              "11",
+              "12",
+              "13",
+              "14",
+              "15"
+            ],
+            "examples": [
+              "5"
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "description": "Optional when image_urls is provided (the output follows the first frame's aspect ratio). For text-to-video, set it explicitly: 16:9, 9:16 or 1:1.",
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1"
+            ],
+            "examples": [
+              "16:9"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "description": "Required. Generation mode. std has standard resolution, pro has higher resolution, 4K has 4K resolution.\n\nResolution mapping:\n- **std mode**: 16:9 (1280×720), 9:16 (720×1280), 1:1 (720×720)\n- **pro mode**: 16:9 (1920×1080), 9:16 (1080×1920), 1:1 (1080×1080)\n- **4K mode**: 16:9 (3840×2160), 9:16 (2160×3840), 1:1 (2160×2160)",
+            "enum": [
+              "std",
+              "pro",
+              "4K"
+            ],
+            "examples": [
+              "pro"
+            ]
+          },
+          "multi_shots": {
+            "type": "boolean",
+            "description": "Required. Whether to use multi-shot mode. true enables multi-shot mode, false enables single-shot mode.",
+            "examples": [
+              false
+            ]
+          },
+          "multi_prompt": {
+            "type": "array",
+            "description": "Shot prompts. Takes effect when multi_shots is true. Used to describe the text and duration of each shot. Supports up to 5 shots. Each shot duration is 1-12 seconds. If you need to use elements, add them after the prompt.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "prompt": {
+                  "type": "string",
+                  "description": "Prompt text for this shot, a maximum of 500 characters per shot. Each @element will occupy 37 characters.",
+                  "examples": [
+                    "a happy dog in running@element_cat"
+                  ],
+                  "maxLength": 500
+                },
+                "duration": {
+                  "type": "integer",
+                  "description": "Duration of this shot in seconds. Range: 1-12.",
+                  "minimum": 1,
+                  "maximum": 12,
+                  "examples": [
+                    3
+                  ]
+                }
+              },
+              "required": [
+                "prompt",
+                "duration"
+              ]
+            },
+            "examples": [
+              [
+                {
+                  "prompt": "a happy dog in running@element_cat",
+                  "duration": 3
+                },
+                {
+                  "prompt": "a happy dog play with a cat@element_dog",
+                  "duration": 3
+                }
+              ]
+            ]
+          },
+          "kling_elements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "Element name, used in prompt with @ prefix (e.g., @element_dog)",
+                  "examples": [
+                    "element_dog"
+                  ]
+                },
+                "description": {
+                  "type": "string",
+                  "description": "Element description",
+                  "examples": [
+                    "dog"
+                  ]
+                },
+                "element_input_urls": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "description": "Either 2–4 images (JPG/PNG, up to 10 MB each) or 1 video (MP4/MOV).",
+                  "examples": [
+                    [
+                      "https://example.com/your-image.png",
+                      "https://example.com/your-image.png"
+                    ]
+                  ]
+                },
+                "element_input_audio_urls": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uri"
+                  },
+                  "description": "Optional. List of audio material URLs for characters. The audio duration must be between 5 and 30 seconds."
+                },
+                "start_time": {
+                  "type": "integer",
+                  "description": "Start time for video character material capture (in milliseconds). Only effective when uploading videos through element_input_urls. If not uploaded, it defaults to 0."
+                },
+                "end_time": {
+                  "type": "integer",
+                  "description": "End time for video character material capture (in milliseconds). Only effective when uploading videos through element_input_urls. Must be greater than start_time, and the difference between end_time and start_time must be within 3000 to 8000 milliseconds."
+                }
+              },
+              "required": [
+                "name",
+                "description",
+                "element_input_urls"
+              ]
+            },
+            "description": "Referenced elements. Detailed information about elements referenced in the prompt. A single task can reference a maximum of three elements.",
+            "examples": [
+              [
+                {
+                  "name": "element_dog",
+                  "description": "dog",
+                  "element_input_urls": [
+                    "https://example.com/your-image.png",
+                    "https://example.com/your-image.png"
+                  ]
+                }
+              ]
+            ],
+            "maxItems": 3
+          }
+        },
+        "required": [
+          "sound",
+          "duration",
+          "mode",
+          "multi_shots"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

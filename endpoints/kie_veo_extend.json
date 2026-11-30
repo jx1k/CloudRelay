@@ -1,0 +1,132 @@
+{
+  "name": "kie_veo_extend",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The outer model name, fixed to veo/extend",
+        "default": "veo/extend",
+        "examples": [
+          "veo/extend"
+        ],
+        "enum": [
+          "veo/extend"
+        ],
+        "const": "veo/extend"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "Callback URL when the task is completed (optional). Highly recommended for use in production environments.\n\n- When the video extension is completed, the system will send a POST request containing the task status and results to this URL\n- The callback includes the generated video URL, task information, etc.\n- Your callback endpoint should accept a POST request with a JSON payload containing the video results\n- For detailed callback format and implementation guidelines, see [Video Generation Callbacks](https://docs.kie.ai/veo3-api/generate-veo-3-video-callbacks)\n- Alternatively, poll Get Task Details (/market/common/get-task-detail).\n- To ensure callback security, please refer to the [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "description": "The task ID of the original video generation. Must be a valid task ID returned by the video generation API.",
+            "examples": [
+              "veo_task_abcdef123456"
+            ]
+          },
+          "prompt": {
+            "type": "string",
+            "description": "A text prompt describing the content of the extended video. It should detail how you want the video to be extended, including actions, scene changes, styles, etc.",
+            "examples": [
+              "The dog continues running through the park, jumping over obstacles and playing with other dogs"
+            ]
+          },
+          "seeds": {
+            "type": "integer",
+            "description": "A random seed parameter that controls the randomness of the generated content. Range: 10000-99999. The same seed will generate similar video content, while different seeds will generate different video content. If not specified, the system will automatically assign a random seed.",
+            "minimum": 10000,
+            "maximum": 99999,
+            "examples": [
+              12345
+            ]
+          },
+          "model": {
+            "type": "string",
+            "description": "Extension tier: \"fast\" (default), \"quality\" or \"lite\". Billed per extension at the chosen tier.",
+            "enum": [
+              "fast",
+              "quality",
+              "lite"
+            ],
+            "default": "fast",
+            "examples": [
+              "fast"
+            ]
+          },
+          "watermark": {
+            "type": "string",
+            "description": "Watermark text (optional). If provided, a watermark will be added to the generated video.",
+            "examples": [
+              "MyBrand"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "prompt"
+        ]
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "examples": [
+      {
+        "model": "veo/extend",
+        "callBackUrl": "https://your-domain.com/api/callback",
+        "input": {
+          "task_id": "veo_task_abcdef123456",
+          "prompt": "The dog continues running through the park, jumping over obstacles and playing with other dogs",
+          "seeds": 12345,
+          "watermark": "MyBrand"
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

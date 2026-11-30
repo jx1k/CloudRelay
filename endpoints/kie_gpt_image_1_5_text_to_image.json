@@ -1,0 +1,110 @@
+{
+  "name": "kie_gpt_image_1_5_text_to_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "gpt-image/1.5-text-to-image",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `gpt-image/1.5-text-to-image` for this endpoint",
+        "enum": [
+          "gpt-image/1.5-text-to-image"
+        ],
+        "examples": [
+          "gpt-image/1.5-text-to-image"
+        ],
+        "type": "string",
+        "const": "gpt-image/1.5-text-to-image"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "A text description of the image you want to generate",
+            "examples": [
+              "Create a photorealistic candid photograph of an elderly sailor standing on a small fishing boat.  He has weathered skin with visible wrinkles, pores, and sun texture, and a few faded traditional sailor tattoos on his arms. He is calmly adjusting a net while his dog sits nearby on the deck. Shot like a 35mm film photograph, medium close-up at eye level, using a 50mm lens. The image should feel honest and unposed, with real skin texture, worn materials, and everyday detail. No glamorization, no heavy retouching. "
+            ],
+            "type": "string"
+          },
+          "aspect_ratio": {
+            "description": "Required. Width-height ratio of the image, determining its visual form.",
+            "enum": [
+              "1:1",
+              "2:3",
+              "3:2"
+            ],
+            "examples": [
+              "1:1"
+            ],
+            "type": "string"
+          },
+          "quality": {
+            "description": "Required. Quality: medium=balanced, high=slow/detailed.",
+            "enum": [
+              "medium",
+              "high"
+            ],
+            "examples": [
+              "medium"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "aspect_ratio",
+          "quality"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

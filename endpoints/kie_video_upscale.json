@@ -1,0 +1,98 @@
+{
+  "name": "kie_video_upscale",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "video/upscale"
+        ],
+        "default": "video/upscale",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `video/upscale` for this endpoint",
+        "examples": [
+          "video/upscale"
+        ],
+        "const": "video/upscale"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- Callbacks may be delivered more than once — deduplicate by `taskId`\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "video_url": {
+            "type": "string",
+            "description": "URL of the video to upscale. Required.\n\n- Must be a publicly downloadable HTTP(S) URL\n- Max file size: 50 MB; max duration: 60 seconds\n- Accepted formats: MP4, MOV, and MKV\n- Use a file URL after upload, not the file content itself",
+            "examples": [
+              "https://file.aiquickdraw.com/custom-page/akr/section-images/1758166466095hvbwkrpw.mp4"
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "1080P",
+              "2K",
+              "4K"
+            ],
+            "default": "2K",
+            "description": "Target output box. Optional. Allowed values: `1080P`, `2K`, `4K` (uppercase, exactly as shown). Default: `2K`.\n\n- This is an output box: the source is fitted into the box while preserving aspect ratio; nothing is cropped\n- Sources larger than the box are scaled down to the box and enhanced; sources already at the box are enhanced only, so the output always matches the selected box\n- Landscape boxes: 1080P 1920×1080, 2K 2560×1440, 4K 3840×2160; portrait boxes are rotated 90°",
+            "examples": [
+              "2K"
+            ]
+          }
+        },
+        "required": [
+          "video_url"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

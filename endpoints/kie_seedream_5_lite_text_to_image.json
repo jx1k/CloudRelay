@@ -1,0 +1,133 @@
+{
+  "name": "kie_seedream_5_lite_text_to_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "seedream/5-lite-text-to-image",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `seedream/5-lite-text-to-image` for this endpoint",
+        "enum": [
+          "seedream/5-lite-text-to-image"
+        ],
+        "examples": [
+          "seedream/5-lite-text-to-image"
+        ],
+        "type": "string",
+        "const": "seedream/5-lite-text-to-image"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "Text prompt, 4–2995 characters.",
+            "examples": [
+              "A full-process cafe design tool for entrepreneurs and designers. It covers core needs including store layout, functional zoning, decoration style, equipment selection, and customer group adaptation, supporting integrated planning of \"commercial attributes + aesthetic design.\" Suitable as a promotional image for a cafe design SaaS product, with a 16:9 aspect ratio."
+            ],
+            "maxLength": 2995,
+            "minLength": 4,
+            "type": "string"
+          },
+          "aspect_ratio": {
+            "description": "Required. Width-height ratio of the image, determining its visual form.",
+            "enum": [
+              "1:1",
+              "4:3",
+              "3:4",
+              "16:9",
+              "9:16",
+              "2:3",
+              "3:2",
+              "21:9"
+            ],
+            "examples": [
+              "1:1"
+            ],
+            "type": "string"
+          },
+          "quality": {
+            "description": "Required. Basic outputs 2K images, while High outputs 3K images, and Ultra outputs 4K images.",
+            "enum": [
+              "basic",
+              "high",
+              "ultra"
+            ],
+            "examples": [
+              "basic"
+            ],
+            "type": "string"
+          },
+          "output_format": {
+            "description": "Output image format. Set this field explicitly.",
+            "enum": [
+              "png",
+              "jpeg"
+            ],
+            "examples": [
+              "png"
+            ],
+            "type": "string"
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "prompt",
+          "aspect_ratio",
+          "quality"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

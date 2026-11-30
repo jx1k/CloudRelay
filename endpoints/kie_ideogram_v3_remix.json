@@ -1,0 +1,173 @@
+{
+  "name": "kie_ideogram_v3_remix",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "ideogram/v3-remix",
+        "description": "The model name used for generation. This field is required.\n\n- This endpoint must use the `ideogram/v3-remix` model",
+        "enum": [
+          "ideogram/v3-remix"
+        ],
+        "examples": [
+          "ideogram/v3-remix"
+        ],
+        "type": "string",
+        "const": "ideogram/v3-remix"
+      },
+      "callBackUrl": {
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent.",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the image remix task.",
+        "properties": {
+          "prompt": {
+            "description": "The prompt to remix the image with. Maximum length: 5000 characters.",
+            "examples": [
+              "Change the cube into a sphere"
+            ],
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "image_url": {
+            "description": "The image URL to remix.\n\n- Please provide the URL of the uploaded file, not raw file content\n- Accepted types: `image/jpeg`, `image/png`, `image/webp`\n- Max size: 10.0MB",
+            "examples": [
+              "https://file.aiquickdraw.com/custom-page/akr/section-images/17550782013854ykfihxv.webp"
+            ],
+            "format": "uri",
+            "type": "string"
+          },
+          "rendering_speed": {
+            "description": "The rendering speed to use.\n\n- `TURBO`: Turbo\n- `BALANCED`: Balanced\n- `QUALITY`: Quality",
+            "enum": [
+              "TURBO",
+              "BALANCED",
+              "QUALITY"
+            ],
+            "examples": [
+              "BALANCED"
+            ],
+            "type": "string"
+          },
+          "style": {
+            "description": "The style type to generate with.\n\n- `AUTO`: Auto\n- `GENERAL`: General\n- `REALISTIC`: Realistic\n- `DESIGN`: Design",
+            "enum": [
+              "AUTO",
+              "GENERAL",
+              "REALISTIC",
+              "DESIGN"
+            ],
+            "examples": [
+              "AUTO"
+            ],
+            "type": "string"
+          },
+          "expand_prompt": {
+            "description": "Determine if MagicPrompt should be used in generating the request or not.\n\n- Boolean value: `true` / `false`",
+            "examples": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "image_size": {
+            "description": "The resolution of the generated image.\n\n- `square`: Square\n- `square_hd`: Square HD\n- `portrait_4_3`: Portrait 3:4\n- `portrait_16_9`: Portrait 9:16\n- `landscape_4_3`: Landscape 4:3\n- `landscape_16_9`: Landscape 16:9",
+            "enum": [
+              "square",
+              "square_hd",
+              "portrait_4_3",
+              "portrait_16_9",
+              "landscape_4_3",
+              "landscape_16_9"
+            ],
+            "examples": [
+              "square_hd"
+            ],
+            "type": "string"
+          },
+          "num_images": {
+            "description": "Number of images to generate.\n\n- `1`: 1 image\n- `2`: 2 images\n- `3`: 3 images\n- `4`: 4 images",
+            "enum": [
+              "1",
+              "2",
+              "3",
+              "4"
+            ],
+            "examples": [
+              "1"
+            ],
+            "type": "string"
+          },
+          "seed": {
+            "description": "Seed for the random number generator.",
+            "type": "integer"
+          },
+          "strength": {
+            "description": "Strength of the input image in the remix.\n\n- Minimum: `0.01`\n- Maximum: `1`\n- Step: `0.01`",
+            "examples": [
+              0.8
+            ],
+            "maximum": 1,
+            "minimum": 0.01,
+            "type": "number"
+          },
+          "negative_prompt": {
+            "description": "Description of what to exclude from the generated image. If the positive prompt conflicts with the negative prompt, the positive prompt takes precedence. Maximum length: 5000 characters.",
+            "maxLength": 5000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "image_url"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

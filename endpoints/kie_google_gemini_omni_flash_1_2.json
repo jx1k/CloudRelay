@@ -1,0 +1,195 @@
+{
+  "name": "kie_google_gemini_omni_flash_1_2",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "google/gemini-omni-flash-1-2"
+        ],
+        "default": "google/gemini-omni-flash-1-2",
+        "description": "The model name used to generate the task. This field is required. This interface must use the `google/gemini-omni-flash-1-2` model.",
+        "examples": [
+          "google/gemini-omni-flash-1-2"
+        ],
+        "const": "google/gemini-omni-flash-1-2"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The callback URL for task completion notifications. This parameter is optional. If provided, the system will send a POST request to this URL when the task is completed, regardless of whether it succeeds or fails. If not provided, no callback notification will be sent.",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task. Use only one generation mode per request: text / reference images, first frame only, first and last frame, or video edit.",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Video prompt. Required and must be non-empty. Describe the scene, action, camera, and sound.",
+            "examples": [
+              "A cat plays piano in a jazz bar, one continuous shot, soft live jazz"
+            ],
+            "maxLength": 20000,
+            "minLength": 1
+          },
+          "duration": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 15,
+            "description": "Duration of the generated video in seconds. Send an integer.\n\n- Text / reference images / characters (no first frame, no video): **required**, **3–15**\n- First frame only: **required**, **3–15**\n- First and last frame: **required**, **3–10**\n- Video edit (`video_list` set): **do not send**; output duration follows the input video",
+            "examples": [
+              8
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "enum": [
+              "16:9",
+              "9:16",
+              "auto"
+            ],
+            "default": "16:9",
+            "description": "Aspect ratio of the generated video. Allowed values: `16:9`, `9:16`, `auto`. Default `16:9`. When no reference image is provided, `auto` is treated as `16:9`.",
+            "examples": [
+              "16:9"
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "360p",
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "default": "720p",
+            "description": "Resolution of the generated video. Allowed values: `360p`, `720p`, `1080p`, `4k`. Default `720p`.",
+            "examples": [
+              "720p"
+            ]
+          },
+          "seeds": {
+            "type": "integer",
+            "minimum": 10000,
+            "maximum": 99999,
+            "description": "Random seed. Range: 10000–99999. Send a single integer. If omitted, the system generates one.",
+            "examples": [
+              12345
+            ]
+          },
+          "image_urls": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Reference image URLs, max **6**. Used for subject, scene, style, or storyboard reference. Two reference images are not treated as first/last frames.\n\nLimits:\n- Use publicly accessible image URLs\n- Each file must be no larger than `20MB`\n- Mutually exclusive with `first_frame_url` and `last_frame_url`\n- Each image costs 1 quota slot",
+            "examples": [
+              [
+                "https://example.com/ref1.png",
+                "https://example.com/ref2.png"
+              ]
+            ]
+          },
+          "character_ids": {
+            "type": "array",
+            "maxItems": 2,
+            "items": {
+              "type": "string"
+            },
+            "description": "Character IDs, max **2**. IDs come from the create-character endpoint `/api/v1/omni/character/create`. You can only use characters you created yourself. Mutually exclusive with first/last frames (`first_frame_url` / `last_frame_url`). Character images do not count toward the reference-image quota.",
+            "examples": [
+              [
+                "character_01hx8p0demo"
+              ]
+            ]
+          },
+          "first_frame_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "First-frame image URL. Sets the starting frame of the generated video. Use a publicly accessible image URL.\n\n- First frame only (no last frame): `duration` is required, integer 3–15\n- Together with `last_frame_url`: `duration` is required, integer 3–10\n- When this field is set, do not send `image_urls`, `video_list`, or `character_ids`\n- Do not send `last_frame_url` alone",
+            "examples": [
+              "https://example.com/first.png"
+            ]
+          },
+          "last_frame_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Last-frame image URL. Sets the ending frame. Must be sent together with `first_frame_url`; cannot be used alone. `duration` is then required and must be 3–10. When first and last frames are set, do not send `image_urls`, `video_list`, or `character_ids`.",
+            "examples": [
+              "https://example.com/last.png"
+            ]
+          },
+          "video_list": {
+            "type": "array",
+            "maxItems": 1,
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Video URL array, max **1**. Sending this field selects video-edit mode. **Do not send `duration`**; output duration follows the input video. Can be combined with `image_urls` and `character_ids`. Mutually exclusive with `first_frame_url` and `last_frame_url`. Use a publicly accessible video URL, MP4 recommended, no longer than **15 seconds**.",
+            "examples": [
+              [
+                "https://example.com/clip.mp4"
+              ]
+            ]
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "dependencies": {
+          "last_frame_url": [
+            "first_frame_url"
+          ]
+        }
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

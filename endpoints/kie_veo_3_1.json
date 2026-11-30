@@ -1,0 +1,197 @@
+{
+  "name": "kie_veo_3_1",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "Must be \"veo-3-1\". Use input.model to choose the Fast / Lite / Quality tier.",
+        "default": "veo-3-1",
+        "examples": [
+          "veo-3-1"
+        ],
+        "enum": [
+          "veo-3-1"
+        ],
+        "const": "veo-3-1"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "Completion callback URL for receiving video generation status updates.\n\n- Optional but recommended for production use\n- System will POST task completion status to this URL when the video generation is completed\n- Callback will include task results, video URLs, and status information\n- Your callback endpoint should accept POST requests with JSON payload\n- For detailed callback format and implementation guide, see [Callback Documentation](https://docs.kie.ai/veo3-api/generate-veo-3-video-callbacks)\n- Alternatively, poll Get Task Details (/market/common/get-task-detail).\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "http://your-callback-url.com/complete"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Text prompt describing the desired video content. Required for all generation modes.\n\n- Should be detailed and specific in describing video content\n- Can include actions, scenes, style and other information\n- For image-to-video, describe how you want the image to come alive",
+            "examples": [
+              "A dog playing in a park"
+            ]
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "veo3_fast",
+              "veo3_lite",
+              "veo3"
+            ],
+            "default": "veo3_fast",
+            "description": "Veo 3.1 tier: \"veo3_fast\" (default), \"veo3_lite\" or \"veo3\" (Quality). The top-level model stays \"veo-3-1\". REFERENCE_2_VIDEO supports veo3_fast and veo3_lite.",
+            "examples": [
+              "veo3_fast"
+            ]
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Image URLs. FIRST_AND_LAST_FRAMES_2_VIDEO: 1 image (first frame) or 2 images (first + last frame). REFERENCE_2_VIDEO: 1–3 reference images, 8-second duration only.",
+            "examples": [
+              [
+                "http://example.com/image1.jpg",
+                "http://example.com/image2.jpg"
+              ]
+            ]
+          },
+          "generation_type": {
+            "type": "string",
+            "description": "Video generation mode (optional). Specifies different video generation approaches:\n\n- **TEXT_2_VIDEO**: Text-to-video - Generate videos using only text prompts\n- **FIRST_AND_LAST_FRAMES_2_VIDEO**: First and last frames to video - Flexible image-to-video generation mode\n  - 1 image: Generate video based on the provided image\n  - 2 images: First image as first frame, second image as last frame, generating transition video\n- **REFERENCE_2_VIDEO**: Reference-to-video - Generate videos based on reference images, requires 1-3 images in imageUrls (minimum 1, maximum 3)\n\n**Important Notes**:\n- REFERENCE_2_VIDEO mode currently supports the veo3_fast and veo3_lite models.\n- If not specified, the system will automatically determine the generation mode based on whether imageUrls are provided",
+            "enum": [
+              "TEXT_2_VIDEO",
+              "FIRST_AND_LAST_FRAMES_2_VIDEO",
+              "REFERENCE_2_VIDEO"
+            ],
+            "examples": [
+              "TEXT_2_VIDEO"
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "description": "Video aspect ratio. Specifies the dimension ratio of the generated video. Available options:\n\n- 16:9: Landscape video format. \n- 9:16: Portrait video format, suitable for mobile short videos\n- Auto: In auto mode, the video will be automatically center-cropped based on whether your uploaded image is closer to 16:9 or 9:16.\n\nDefault value is 16:9.",
+            "enum": [
+              "16:9",
+              "9:16",
+              "Auto"
+            ],
+            "default": "16:9",
+            "examples": [
+              "16:9"
+            ]
+          },
+          "enable_fallback": {
+            "type": "boolean",
+            "description": "Deprecated. Remove it from requests.",
+            "default": false,
+            "deprecated": true,
+            "examples": [
+              false
+            ]
+          },
+          "enable_translation": {
+            "type": "boolean",
+            "description": "Optional. When true, the prompt is translated to English before generation.",
+            "examples": [
+              true
+            ]
+          },
+          "watermark": {
+            "type": "string",
+            "description": "Watermark text.\n\n- Optional parameter\n- If provided, a watermark will be added to the generated video",
+            "examples": [
+              "MyBrand"
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "default": "720p",
+            "description": "Output resolution: 720p (default), 1080p or 4k. For 1080p and 4k, the video URL is in resultJson.data.result_urls (the 720p version is in data.origin_urls). Controls the pixel dimensions of the generated video. Higher resolution results in greater clarity and detail, while lower resolution allows for faster generation."
+          },
+          "duration": {
+            "type": "integer",
+            "description": "The duration of the generated video, in seconds. Optional values are 4, 6, 8.\n**Important Note**:\n- The REFERENCE_2_VIDEO mode currently only supports a duration of 8 seconds.",
+            "enum": [
+              4,
+              6,
+              8
+            ],
+            "examples": [
+              8
+            ],
+            "default": 8
+          }
+        },
+        "required": [
+          "prompt"
+        ]
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "examples": [
+      {
+        "model": "veo-3-1",
+        "callBackUrl": "http://your-callback-url.com/complete",
+        "input": {
+          "prompt": "A dog playing in a park",
+          "image_urls": [
+            "http://example.com/image1.jpg",
+            "http://example.com/image2.jpg"
+          ],
+          "watermark": "MyBrand",
+          "aspect_ratio": "16:9",
+          "enable_translation": true,
+          "generation_type": "REFERENCE_2_VIDEO"
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

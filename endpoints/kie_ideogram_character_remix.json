@@ -1,0 +1,213 @@
+{
+  "name": "kie_ideogram_character_remix",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "masks",
+      "type": "image_url",
+      "path": "data.response.resultObject.mask_urls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "ideogram/character-remix",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `ideogram/character-remix` for this endpoint",
+        "enum": [
+          "ideogram/character-remix"
+        ],
+        "examples": [
+          "ideogram/character-remix"
+        ],
+        "type": "string",
+        "const": "ideogram/character-remix"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "The prompt to remix the image with (Max length: 5000 characters)",
+            "examples": [
+              "A fisheye lens selfie photograph taken at night on an urban street. The image is circular with a black border and shows a person wearing dark sunglasses and a black jacket, holding a silver digital camera up to capture the reflection. The background shows a row of shuttered storefronts with red neon lighting visible in the upper portion. The street is empty and dark, with street lights creating a warm glow along the sidewalk. The fisheye effect creates a curved, distorted perspective that bends the straight lines of the street and buildings. The lighting is predominantly red and dark, creating a moody urban atmosphere. The person's reflection shows long dark hair and is positioned in the center of the circular frame. Multiple storefront shutters are visible in the background, creating a repeating pattern of horizontal lines. The overall composition has a cinematic quality with strong contrast between the dark street and the illuminated storefronts above."
+            ],
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "image_url": {
+            "description": "The image URL to remix (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 10.0MB)",
+            "examples": [
+              "https://file.aiquickdraw.com/custom-page/akr/section-images/1755768466167d0tiuc6e.webp"
+            ],
+            "type": "string"
+          },
+          "reference_image_urls": {
+            "description": "A set of images to use as character references. Currently only 1 image is supported, rest will be ignored. (maximum total size 10MB across all character references). The images should be in JPEG, PNG or WebP format (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 10.0MB)",
+            "examples": [
+              [
+                "https://file.aiquickdraw.com/custom-page/akr/section-images/1755768479029sugx0g6f.webp"
+              ]
+            ],
+            "items": {
+              "format": "uri",
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 1
+          },
+          "rendering_speed": {
+            "default": "BALANCED",
+            "description": "The rendering speed to use. Default value: \"BALANCED\"",
+            "enum": [
+              "TURBO",
+              "BALANCED",
+              "QUALITY"
+            ],
+            "examples": [
+              "BALANCED"
+            ],
+            "type": "string"
+          },
+          "style": {
+            "default": "AUTO",
+            "description": "The style type to generate with. Default value: \"AUTO\"",
+            "enum": [
+              "AUTO",
+              "REALISTIC",
+              "FICTION"
+            ],
+            "examples": [
+              "AUTO"
+            ],
+            "type": "string"
+          },
+          "expand_prompt": {
+            "description": "Determine if MagicPrompt should be used in generating the request or not. Default value: true (Boolean value (true/false))",
+            "examples": [
+              true
+            ],
+            "type": "boolean"
+          },
+          "image_size": {
+            "default": "square_hd",
+            "description": "Output image size.",
+            "enum": [
+              "square",
+              "square_hd",
+              "portrait_4_3",
+              "portrait_16_9",
+              "landscape_4_3",
+              "landscape_16_9"
+            ],
+            "examples": [
+              "square_hd"
+            ],
+            "type": "string"
+          },
+          "num_images": {
+            "default": "1",
+            "description": "Number of images to generate.",
+            "enum": [
+              "1",
+              "2",
+              "3",
+              "4"
+            ],
+            "examples": [
+              "1"
+            ],
+            "type": "string"
+          },
+          "seed": {
+            "description": "Seed for the random number generator",
+            "type": "integer"
+          },
+          "strength": {
+            "default": 0.8,
+            "description": "Strength of the input image in the remix Default value: 0.8 (Min: 0.1, Max: 1, Step: 0.1) (step: 0.1)",
+            "examples": [
+              0.8
+            ],
+            "maximum": 1,
+            "minimum": 0.1,
+            "type": "number"
+          },
+          "negative_prompt": {
+            "description": "Description of what to exclude from an image. Descriptions in the prompt take precedence to descriptions in the negative prompt. Default value: \"\" (Max length: 500 characters)",
+            "examples": [
+              ""
+            ],
+            "maxLength": 500,
+            "type": "string"
+          },
+          "image_urls": {
+            "description": "A set of images to use as style references (maximum total size 10MB across all style references). The images should be in JPEG, PNG or WebP format (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 10.0MB)",
+            "examples": [
+              []
+            ],
+            "items": {
+              "format": "uri",
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 5
+          },
+          "reference_mask_urls": {
+            "description": "A set of masks to apply to the character references. Currently only 1 mask is supported, rest will be ignored. (maximum total size 10MB across all character references). The masks should be in JPEG, PNG or WebP format (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 10.0MB)",
+            "examples": [
+              ""
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt",
+          "image_url",
+          "reference_image_urls"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

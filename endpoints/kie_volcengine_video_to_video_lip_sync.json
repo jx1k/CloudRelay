@@ -1,0 +1,120 @@
+{
+  "name": "kie_volcengine_video_to_video_lip_sync",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "volcengine/video-to-video-lip-sync"
+        ],
+        "default": "volcengine/video-to-video-lip-sync",
+        "description": "The model name used for video lip sync. This field is required.\n\n- This endpoint must use the `volcengine/video-to-video-lip-sync` model",
+        "examples": [
+          "volcengine/video-to-video-lip-sync"
+        ],
+        "const": "volcengine/video-to-video-lip-sync"
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the video-to-video lip sync task.",
+        "required": [
+          "mode",
+          "video_url",
+          "audio_url"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "lite",
+              "basic"
+            ],
+            "description": "Service mode for lip-sync generation.\n- `lite`: For single-person frontal videos. Faster processing.\n- `basic`: For single-person complex scenes. Supports scene segmentation and speaker identification."
+          },
+          "video_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Video URL. Supported resolution: 360p–1080p. Videos above 1080p will be compressed to 1080p, while videos below 360p are not supported. Supported formats: MOV, MP4, HDR, MKV. Recommended codec: H.264. Other formats/codecs may be transcoded. Max file size: 500 MB. Bitrate: 1–30 Mbps. Frame rate: 24–60 fps."
+          },
+          "audio_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Target pure vocal audio URL; used to drive video lip movements. Audio duration: over 1 s and up to 240 s in lite mode; over 1 s and up to 210 s in basic mode. Accepted file types: audio/mpeg, audio/wav, audio/x-wav, audio/aac, audio/mp4, audio/ogg. Max file size: 10MB."
+          },
+          "separate_vocal": {
+            "type": "boolean",
+            "default": false,
+            "description": "Enable vocal separation to suppress background noise. Default value: `false`."
+          },
+          "open_scenedet": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether to enable scene segmentation and speaker identification. Supported only in Basic mode. Default value: `false`."
+          },
+          "align_audio": {
+            "type": "boolean",
+            "default": true,
+            "description": "Supported in Lite mode. Whether to loop the video when the audio is longer than the video. Default value: `true`."
+          },
+          "align_audio_reverse": {
+            "type": "boolean",
+            "default": false,
+            "description": "Supported in Lite mode. Whether to loop the video in reverse (backward). Requires `align_audio` to be set to `true`. Default value: `false`."
+          },
+          "templ_start_seconds": {
+            "type": "number",
+            "default": 0,
+            "description": "Supported in Lite mode. Start time of the template video, in seconds. Default value: `0`."
+          }
+        }
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "Callback URL. Once the task is fully completed, kie will send the result to the business webhook URL. To verify callbacks, see [Webhook Verification Guide](/common-api/webhook-verification)."
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

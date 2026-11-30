@@ -1,0 +1,101 @@
+{
+  "name": "kie_grok_imagine_image_2_0_text_to_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "grok-imagine-image-2-0/text-to-image"
+        ],
+        "default": "grok-imagine-image-2-0/text-to-image",
+        "description": "The model name used for generation. This field is required. This endpoint must use the `grok-imagine-image-2-0/text-to-image` model.",
+        "examples": [
+          "grok-imagine-image-2-0/text-to-image"
+        ],
+        "const": "grok-imagine-image-2-0/text-to-image"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent.",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the image generation task.",
+        "required": [
+          "prompt",
+          "aspect_ratio"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Text prompt describing the desired image. This field is required. Up to 8,000 characters.",
+            "examples": [
+              "A small wooden cabin beside a calm lake at sunrise, soft mist over the water"
+            ],
+            "maxLength": 8000
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "enum": [
+              "1:1",
+              "2:3",
+              "3:2",
+              "16:9",
+              "9:16"
+            ],
+            "description": "Specifies the width-to-height ratio of the generated image. Controls the aspect ratio of the output. This field is required.",
+            "examples": [
+              "1:1"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

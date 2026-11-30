@@ -1,0 +1,119 @@
+{
+  "name": "kie_kling_2_6_text_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "kling-2.6/text-to-video"
+        ],
+        "default": "kling-2.6/text-to-video",
+        "description": "Name of the model used for the generation task. Required field.\n\n- This endpoint must use the `kling-2.6/text-to-video` model",
+        "examples": [
+          "kling-2.6/text-to-video"
+        ],
+        "const": "kling-2.6/text-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "Callback URL to receive notifications when the generation task is completed. Optional configuration, recommended for production environments.\n\n- After the task is completed, the system will POST the task status and results to this URL\n- The callback content includes the generated resource URL and task-related information\n- Your callback endpoint must support receiving POST requests with JSON payloads\n- You can also choose to call the task details endpoint to actively poll the task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "Text prompt (max 2,500 characters).",
+            "type": "string",
+            "maxLength": 2500,
+            "examples": [
+              "Scene: A fashion live-streaming sales setting, with clothes hanging on racks and the host's figure reflected in a full-length mirror. Lines: [African female host] turns around to showcase the hoodie's cut. [African female host, in a cheerful tone] says: \"360-degree flawless tailoring, slimming and versatile.\" She then [African female host] leans closer to the camera. [African female host, in a lively tone] says: \"Double-sided fleece fabric, $30 off immediately when you order now.\""
+            ]
+          },
+          "sound": {
+            "description": "Required. This parameter specifies whether the generated video contains sound (boolean: true/false)",
+            "type": "boolean",
+            "examples": [
+              false
+            ]
+          },
+          "aspect_ratio": {
+            "description": "Required. This parameter defines the video aspect ratio",
+            "type": "string",
+            "enum": [
+              "1:1",
+              "16:9",
+              "9:16"
+            ],
+            "examples": [
+              "1:1"
+            ]
+          },
+          "duration": {
+            "description": "Required. Video duration (unit: seconds)",
+            "type": "string",
+            "enum": [
+              "5",
+              "10"
+            ],
+            "examples": [
+              "5"
+            ]
+          }
+        },
+        "required": [
+          "prompt",
+          "sound",
+          "aspect_ratio",
+          "duration"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

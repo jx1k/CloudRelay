@@ -1,0 +1,85 @@
+{
+  "name": "kie_gemini_omni_audio",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/omni/audio/create",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "sync"
+  },
+  "outputs": [
+    {
+      "name": "audio_id",
+      "type": "text",
+      "path": "data.audioId"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "audio_id",
+      "name"
+    ],
+    "properties": {
+      "audio_id": {
+        "type": "string",
+        "description": "Enum voice ID, used to select a preset voice character.\n achernar - female, soft, high pitch \n  achird - male, friendly, mid pitch \n  algenib - male, raspy, low pitch \n algieba - male, easygoing, mid-low pitch  \n alnilam - male, steady, mid-low pitch \n aoede - female, brisk, mid pitch \n autonoe - female, bright, mid pitch \n callirrhoe - female, easygoing, mid pitch \n charon - male, intellectual, low pitch \n  despina - female, smooth, mid  pitch \n enceladus - male, breathy, low pitch \n erinome - female, clear, mid pitch \n fenrir -  male, lively, younger pitch \n gacrux - female, mature, mid pitch \n iapetus - male, clear, mid-low pitch \n kore - female, capable, mid pitch  \n  laomedeia - female, cheerful, mid-high pitch \n leda - female, young, mid-high pitch \n orus - male, steady, mid-low pitch \n puck - male, cheerful, mid pitch \n pulcherrima - genderless, forward, mid-high pitch \n rasalgethi - male, intellectual, mid pitch \n sadachbia -  male, vivid, low pitch \n sadaltager - male, knowledgeable, mid pitch \n  schedar - male, smooth, mid-low pitch \n sulafat - female, warm, mid pitch \n  umbriel - male, smooth, low pitch \n  vindemiatrix - female, gentle, mid pitch \n zephyr - female, bright, mid-high pitch \n zubenelgenubi -   male, casual, mid-low pitch",
+        "examples": [
+          "achernar",
+          "achird",
+          "algenib",
+          "algieba",
+          "alnilam",
+          "aoede",
+          "autonoe",
+          "callirrhoe",
+          "charon",
+          "despina",
+          "enceladus",
+          "erinome",
+          "fenrir",
+          "gacrux",
+          "iapetus",
+          "kore",
+          "laomedeia",
+          "leda",
+          "orus",
+          "puck",
+          "pulcherrima",
+          "rasalgethi",
+          "sadachbia",
+          "sadaltager",
+          "schedar",
+          "sulafat",
+          "umbriel",
+          "vindemiatrix",
+          "zephyr",
+          "zubenelgenubi"
+        ]
+      },
+      "name": {
+        "type": "string",
+        "description": "Voice name. Maximum length: `210` characters."
+      },
+      "voice_description": {
+        "type": "string",
+        "description": "Voice characteristic description used to define timbre, style, speaking rate, emotion, and other traits. Maximum length: `20000` characters."
+      },
+      "example_dialogue": {
+        "type": "string",
+        "description": "Example dialogue, such as \"Hello, I am Adam\". Maximum length: `120` characters."
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

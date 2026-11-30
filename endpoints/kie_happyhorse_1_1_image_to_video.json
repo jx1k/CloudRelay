@@ -1,0 +1,123 @@
+{
+  "name": "kie_happyhorse_1_1_image_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "happyhorse-1-1/image-to-video"
+        ],
+        "default": "happyhorse-1-1/image-to-video",
+        "description": "The model name used for generation. This endpoint must use `happyhorse-1-1/image-to-video`.",
+        "const": "happyhorse-1-1/image-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Input parameters for the generation task.",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Describes the video content to generate. Supports any language. Maximum: 5,000 non-Chinese characters or 2,500 Chinese",
+            "maxLength": 5000,
+            "default": "",
+            "examples": [
+              ""
+            ]
+          },
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "The URL of the first frame image. \nImage constraints: \n1. Formats: JPEG, JPG, PNG, WEBP. \n2. Resolution: Width and height must both be at least 300 pixels. \n3. Aspect ratio: Between 1:2.5 and 2.5:1. \n4. File size: Up to 20 MB.",
+            "maxItems": 1,
+            "examples": [
+              [
+                "https://static.aiquickdraw.com/tools/example/1782114387854_IufKnPxR.png"
+              ]
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "description": "The resolution of the generated video.\nOptions: 720p; 1080p\nThe output keeps the aspect ratio of the input image; 720p / 1080p set the resolution tier.",
+            "default": "1080p",
+            "examples": [
+              "1080p"
+            ]
+          },
+          "duration": {
+            "type": "number",
+            "description": "The duration of the generated video, in seconds.  The value must be an integer in the range [3, 15]. Default: 5",
+            "minimum": 3,
+            "maximum": 15,
+            "multipleOf": 1,
+            "default": 5,
+            "examples": [
+              5
+            ]
+          }
+        },
+        "required": [
+          "image_urls"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

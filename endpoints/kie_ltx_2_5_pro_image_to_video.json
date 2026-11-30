@@ -1,0 +1,143 @@
+{
+  "name": "kie_ltx_2_5_pro_image_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The name of the model used for the generation task. Used for LTX 2.5 Pro image-to-video.",
+        "enum": [
+          "ltx/2-5-pro-image-to-video"
+        ],
+        "default": "ltx/2-5-pro-image-to-video",
+        "const": "ltx/2-5-pro-image-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "The callback URL after the task is completed.",
+        "format": "uri"
+      },
+      "input": {
+        "type": "object",
+        "required": [
+          "image_url",
+          "prompt"
+        ],
+        "properties": {
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Public URL of the first-frame image (JPG / PNG / WEBP, up to 10 MB). The output keeps the image's aspect ratio: the short side equals the resolution, and ratios beyond 3:1 are capped at 3:1."
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Text prompt, 1–5000 characters, any language. Describe the scene, action, camera and sound. Text inside quotes is spoken as dialogue in its original language. Write \"Shot 1 / Shot 2 …\" for multiple shots.",
+            "minLength": 1,
+            "maxLength": 5000,
+            "examples": [
+              "The steam locomotive slowly pulls away from the platform, its red wheels turning as thick steam rolls across the wet stones. A long whistle blows, followed by the rhythmic chugging of the engine and birds in the misty forest."
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "720p",
+              "1080p"
+            ],
+            "description": "Output resolution (short side): 720p or 1080p. Billing depends on resolution.",
+            "default": "1080p",
+            "examples": [
+              "1080p"
+            ]
+          },
+          "fps": {
+            "type": "integer",
+            "enum": [
+              24,
+              25,
+              48,
+              50
+            ],
+            "default": 24,
+            "description": "Frame rate. Does not change the price.",
+            "examples": [
+              24
+            ]
+          },
+          "duration": {
+            "type": "integer",
+            "enum": [
+              6,
+              8,
+              10
+            ],
+            "default": 10,
+            "description": "Video length in seconds: 6, 8 or 10.",
+            "examples": [
+              10
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Optional random seed (0–2147483647). Random if omitted."
+          }
+        }
+      }
+    },
+    "examples": [
+      {
+        "model": "ltx/2-5-pro-image-to-video",
+        "callBackUrl": "https://example.com/callback",
+        "input": {
+          "prompt": "The steam locomotive slowly pulls away from the platform, its red wheels turning as thick steam rolls across the wet stones. A long whistle blows, followed by the rhythmic chugging of the engine and birds in the misty forest.",
+          "resolution": "1080p",
+          "fps": 24,
+          "duration": 10
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

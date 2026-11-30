@@ -1,0 +1,148 @@
+{
+  "name": "kie_seedream_5_flash_image_to_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "seedream/5-flash-image-to-image",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `seedream/5-flash-image-to-image` for this endpoint",
+        "enum": [
+          "seedream/5-flash-image-to-image"
+        ],
+        "examples": [
+          "seedream/5-flash-image-to-image"
+        ],
+        "type": "string",
+        "const": "seedream/5-flash-image-to-image"
+      },
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "Text prompt, 4–5000 characters.",
+            "examples": [
+              "Keep the model's pose and the flowing shape of the liquid dress unchanged. Change the clothing material from silver metal to completely transparent clear water (or glass). Through the liquid water, the model's skin details are visible. Lighting changes from reflection to refraction."
+            ],
+            "maxLength": 5000,
+            "minLength": 4,
+            "type": "string"
+          },
+          "image_urls": {
+            "description": "Upload an image file to use as input for the API (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 30.0MB)",
+            "examples": [
+              [
+                "https://static.aiquickdraw.com/tools/example/1764851484363_ScV1s2aq.webp"
+              ]
+            ],
+            "items": {
+              "format": "uri",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "aspect_ratio": {
+            "description": "Required. Width-height ratio of the image, determining its visual form. ",
+            "enum": [
+              "1:1",
+              "4:3",
+              "3:4",
+              "16:9",
+              "9:16",
+              "2:3",
+              "3:2",
+              "21:9"
+            ],
+            "examples": [
+              "1:1"
+            ],
+            "type": "string"
+          },
+          "size": {
+            "default": "1K",
+            "description": "Resolution level of the output image. ",
+            "enum": [
+              "1K",
+              "1.5K",
+              "2K"
+            ],
+            "examples": [
+              "1K"
+            ],
+            "type": "string"
+          },
+          "output_format": {
+            "description": "Output image format. Set this field explicitly.",
+            "enum": [
+              "png",
+              "jpeg"
+            ],
+            "examples": [
+              "png"
+            ],
+            "type": "string"
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "prompt",
+          "image_urls",
+          "aspect_ratio"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

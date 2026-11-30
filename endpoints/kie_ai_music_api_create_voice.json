@@ -1,0 +1,107 @@
+{
+  "name": "kie_ai_music_api_create_voice",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "audio",
+      "type": "audio_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name to use for generation. Required field.",
+        "examples": [
+          "ai-music-api/create-voice"
+        ],
+        "enum": [
+          "ai-music-api/create-voice"
+        ],
+        "const": "ai-music-api/create-voice",
+        "default": "ai-music-api/create-voice"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "format": "uri"
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "task_id": {
+            "description": "Task ID",
+            "type": "string"
+          },
+          "verify_url": {
+            "description": "Audio URL for the user's recording of the server-returned `validateInfo` validation phrase. For best voice generation results, recording the phrase in a singing voice rather than plain speech is recommended. [Required]",
+            "type": "string"
+          },
+          "voice_name": {
+            "description": "Voice name",
+            "type": "string"
+          },
+          "description": {
+            "description": "Voice description",
+            "type": "string"
+          },
+          "style": {
+            "description": "Voice style",
+            "type": "string"
+          },
+          "singer_skill_level": {
+            "type": "string",
+            "description": "Singer skill level. Supported: beginner, intermediate, advanced, professional",
+            "default": "beginner",
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced",
+              "professional"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "verify_url"
+        ]
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

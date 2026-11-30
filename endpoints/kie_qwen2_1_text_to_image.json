@@ -1,0 +1,161 @@
+{
+  "name": "kie_qwen2_1_text_to_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "additionalProperties": false,
+    "properties": {
+      "model": {
+        "default": "qwen2-1/text-to-image",
+        "description": "The model name used for generation. This endpoint must use `qwen2-1/text-to-image`.",
+        "enum": [
+          "qwen2-1/text-to-image"
+        ],
+        "type": "string",
+        "const": "qwen2-1/text-to-image"
+      },
+      "callBackUrl": {
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent. To verify callbacks, see [Webhook Verification Guide](/common-api/webhook-verification).",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "additionalProperties": false,
+        "description": "Input parameters for the text-to-image generation task.",
+        "properties": {
+          "prompt": {
+            "description": "The prompt that describes the image content, style and composition you want to generate. Required. Any language is supported, up to 5000 characters; if it is longer, the request is rejected.",
+            "examples": [
+              "A corgi wearing a yellow rain hat sitting on stone steps after the rain, shallow depth of field"
+            ],
+            "maxLength": 5000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "aspect_ratio": {
+            "default": "1:1",
+            "description": "The output aspect ratio. Default `1:1`. The actual pixel size also depends on `resolution`.",
+            "enum": [
+              "1:1",
+              "4:3",
+              "3:4",
+              "3:2",
+              "2:3",
+              "16:9",
+              "9:16",
+              "21:9",
+              "9:21"
+            ],
+            "examples": [
+              "1:1"
+            ],
+            "type": "string"
+          },
+          "resolution": {
+            "default": "1K",
+            "description": "The output resolution tier. `1K` is the faster option; `2K` produces four times the pixels and takes longer. Only `1K` and `2K` are accepted — with any other value, including `4K`, the request is rejected.",
+            "enum": [
+              "1K",
+              "2K"
+            ],
+            "examples": [
+              "1K"
+            ],
+            "type": "string"
+          },
+          "background": {
+            "default": "opaque",
+            "description": "Background type. transparent outputs a PNG or WebP with a real alpha channel and cannot be used with JPEG. When using transparent, describe only the subject — prompts that mention a background, scene, surface, etc. may produce a non-transparent result.",
+            "enum": [
+              "opaque",
+              "transparent"
+            ],
+            "examples": [
+              "opaque"
+            ],
+            "type": "string"
+          },
+          "output_format": {
+            "default": "png",
+            "description": "The output image format. `png` (default) and `webp` both carry an alpha channel and can be used with `background: transparent`. `jpeg` has no alpha channel and cannot be combined with a transparent background.",
+            "enum": [
+              "png",
+              "webp",
+              "jpeg"
+            ],
+            "examples": [
+              "png"
+            ],
+            "type": "string"
+          },
+          "enhance_prompt": {
+            "default": true,
+            "description": "Rewrites the prompt into a fuller scene description before generating, which noticeably improves quality. Enabled by default (also when the parameter is omitted); pass false to turn it off.",
+            "examples": [
+              false
+            ],
+            "type": "boolean"
+          },
+          "seed": {
+            "description": "The random seed. Omit it to generate with a random seed. Passing the same seed together with the same prompt and parameters reproduces the same image within the same service version.",
+            "examples": [
+              20260921
+            ],
+            "type": "integer"
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

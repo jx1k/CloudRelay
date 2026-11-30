@@ -1,0 +1,139 @@
+{
+  "name": "kie_vidu_q4_reference_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "vidu-q4/reference-to-video"
+        ],
+        "default": "vidu-q4/reference-to-video",
+        "description": "The model name used for generation. This endpoint must use `vidu-q4/reference-to-video`.",
+        "const": "vidu-q4/reference-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use. The system POSTs the task status and results to this URL when generation completes."
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Input parameters for the generation task.",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000,
+            "description": "Text description of the video. Refer to inputs by order, e.g. \"the man in reference image 2 says ... using reference audio 1\". Up to 20,000 characters."
+          },
+          "duration": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 16,
+            "default": 5,
+            "description": "Video length in seconds. Integer from 3 to 16. "
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "540p",
+              "720p",
+              "1080p",
+              "2k",
+              "4k"
+            ],
+            "default": "720p",
+            "description": "Output resolution. "
+          },
+          "audio": {
+            "type": "boolean",
+            "default": true,
+            "description": "Generate synchronized audio (dialogue and sound effects). Set false for a silent video."
+          },
+          "reference_image_urls": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 15,
+            "items": {
+              "type": "string",
+              "pattern": "^https?://.+"
+            },
+            "description": "Reference image URLs (http/https), 1 to 15. JPG, JPEG, PNG or WEBP."
+          },
+          "reference_audio_urls": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "string",
+              "pattern": "^https?://.+"
+            },
+            "description": "Optional reference audio URLs (http/https), up to 3. MP3 only, each 3-12 seconds and up to 50 MB."
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "enum": [
+              "16:9",
+              "9:16",
+              "1:1",
+              "4:3",
+              "3:4"
+            ],
+            "default": "16:9",
+            "description": "Output aspect ratio."
+          }
+        },
+        "required": [
+          "prompt",
+          "reference_image_urls"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

@@ -1,0 +1,109 @@
+{
+  "name": "kie_ai_music_api_create_music_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name to use for generation. Required field.",
+        "examples": [
+          "ai-music-api/create-music-video"
+        ],
+        "enum": [
+          "ai-music-api/create-music-video"
+        ],
+        "const": "ai-music-api/create-music-video",
+        "default": "ai-music-api/create-music-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://api.example.com/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "description": "Unique identifier of the music generation task. This should be a task_id returned from either the \"Generate Music\" or \"Extend Music\" endpoints.",
+            "examples": [
+              "taskId_774b9aa0422f"
+            ]
+          },
+          "audio_id": {
+            "type": "string",
+            "description": "Unique identifier of the specific audio track to visualize. This ID is returned in the callBackUrl data after music generation completes.",
+            "examples": [
+              "e231****-****-****-****-****8cadc7dc"
+            ]
+          },
+          "author": {
+            "type": "string",
+            "maxLength": 50,
+            "description": "Artist or creator name to display as a signature on the video cover. Maximum 50 characters. This creates attribution for the music creator.",
+            "examples": [
+              "DJ Electronic"
+            ]
+          },
+          "domain_name": {
+            "type": "string",
+            "maxLength": 50,
+            "description": "Website or brand to display as a watermark at the bottom of the video. Maximum 50 characters. Useful for promotional branding or attribution.",
+            "examples": [
+              "music.example.com"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "audio_id"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

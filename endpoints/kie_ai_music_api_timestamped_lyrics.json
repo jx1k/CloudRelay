@@ -1,0 +1,90 @@
+{
+  "name": "kie_ai_music_api_timestamped_lyrics",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "audio",
+      "type": "audio_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name to use for generation. Required field.",
+        "examples": [
+          "ai-music-api/timeStamped-lyrics"
+        ],
+        "enum": [
+          "ai-music-api/timeStamped-lyrics"
+        ],
+        "const": "ai-music-api/timeStamped-lyrics",
+        "default": "ai-music-api/timeStamped-lyrics"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, poll GET /api/v1/jobs/recordInfo?taskId=... (see [Get Task Details](/market/common/get-task-detail)).\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "format": "uri"
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "description": "Unique identifier of the music generation task. This should be a task_id returned from either the \"Generate Music\" or \"Extend Music\" endpoints.",
+            "examples": [
+              "5c79****be8e"
+            ]
+          },
+          "audio_id": {
+            "type": "string",
+            "description": "Unique identifier of the specific audio track for which to retrieve lyrics. This ID is returned in the callBackUrl data after music generation completes.",
+            "examples": [
+              "e231****-****-****-****-****8cadc7dc"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "audio_id"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

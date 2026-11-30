@@ -1,0 +1,151 @@
+{
+  "name": "kie_kling_4_0_keyframe_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "kling-4.0/keyframe-to-video"
+        ],
+        "default": "kling-4.0/keyframe-to-video",
+        "description": "The name of the model used to generate the task. This field is required.\n\n- This endpoint requires the `kling-4.0/keyframe-to-video` model",
+        "examples": [
+          "kling-4.0/keyframe-to-video"
+        ],
+        "const": "kling-4.0/keyframe-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Input parameters for the generation task.",
+        "required": [
+          "prompt"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Video description. Required. Maximum 8000 characters.\n\nUse `@first_frame`, `@keyframe_1`, `@keyframe_2`, …, `@last_frame` to mention frames that you uploaded in this request. You can only mention frames that are actually provided.\n\nEvery `@` mention must match an asset included in this request, otherwise the request is rejected. Mentions use longest-match against declared names. If the matched name ends with a letter, digit, or underscore, the next character cannot be a letter, digit, or underscore.",
+            "minLength": 1,
+            "maxLength": 8000,
+            "examples": [
+              "The girl in @first_frame walks out, passes the street in @keyframe_1, and arrives at the party in @last_frame"
+            ]
+          },
+          "duration": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 30,
+            "default": 5,
+            "description": "Output video duration in seconds. Integer from 3 to 30. Default: `5`.\n\nAlso caps the total number of frames (first + middle + last):\n- 3 s → 4 frames\n- 4 s → 5 frames\n- 5 s → 6 frames\n- 6 s → 7 frames\n- 7 s → 8 frames\n- 8 s → 9 frames\n- 9 s or longer → 10 frames"
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "720p",
+              "1080p",
+              "4k"
+            ],
+            "default": "720p",
+            "description": "Output resolution. Default: `720p`.\n\n- `720p`: 1280×720 (16:9)\n- `1080p`: 1920×1080 (16:9)\n- `4k`: 3840×2160 (16:9)\n\nSizes for other aspect ratios scale accordingly. `4k` takes noticeably longer to generate (about 160 seconds for a 5-second video)."
+          },
+          "dynamic_range": {
+            "type": "string",
+            "enum": [
+              "sdr",
+              "hdr"
+            ],
+            "default": "sdr",
+            "description": "Dynamic range of the output video. Optional. Default: `sdr`.\n\n- `sdr`: standard dynamic range, H.264 8-bit MP4\n- `hdr`: high dynamic range, HEVC (H.265) 10-bit, BT.2020, HLG\n\n`hdr` only works with `resolution` set to `1080p` or `4k`; `720p` with `hdr` is rejected with a parameter error. HLG/HEVC playback is not supported by every browser, player, or transcoding pipeline and may look washed out or fail to play, so check your playback chain before using `hdr`. If a `4k` or `hdr` result cannot be produced at that spec, the task fails instead of falling back to 1080p SDR."
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "enum": [
+              "auto",
+              "16:9",
+              "9:16",
+              "1:1",
+              "21:9",
+              "4:3",
+              "3:4"
+            ],
+            "description": "Output aspect ratio. Only used when no frame is provided (text-to-video); default is `16:9`. If any frame is provided, the output follows the first frame's aspect ratio."
+          },
+          "first_frame_url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https?://",
+            "description": "First-frame image URL. Mention it in the prompt as `@first_frame`."
+          },
+          "keyframe_urls": {
+            "type": "array",
+            "maxItems": 8,
+            "default": [],
+            "items": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https?://"
+            },
+            "description": "Middle-frame image URLs, in chronological order. Up to 8 images, also limited by `duration`. Mention them in the prompt as `@keyframe_1`, `@keyframe_2`, …."
+          },
+          "last_frame_url": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https?://",
+            "description": "Last-frame image URL. Mention it in the prompt as `@last_frame`."
+          }
+        }
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

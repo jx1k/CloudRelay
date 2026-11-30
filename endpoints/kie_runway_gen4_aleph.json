@@ -1,0 +1,136 @@
+{
+  "name": "kie_runway_gen4_aleph",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "Model name",
+        "default": "runway/gen4-aleph",
+        "examples": [
+          "runway/gen4-aleph"
+        ],
+        "enum": [
+          "runway/gen4-aleph"
+        ],
+        "const": "runway/gen4-aleph"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "The URL to receive AI video generation task completion updates.\n\n- System will POST task status and results to this URL when video generation completes\n- Callback includes generated video URLs, cover images, and task information\n- Your callback endpoint should accept POST requests with JSON payload containing video results\n- For detailed callback format and implementation guide, see [Aleph Video Generation Callbacks](https://docs.kie.ai/runway-api/generate-aleph-video-callbacks)\n- Alternatively, poll Get Task Details (/market/common/get-task-detail).\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://api.example.com/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "video_url"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "Describes how to transform the input video.",
+            "examples": [
+              "A majestic eagle soaring through mountain clouds at sunset with cinematic camera movement"
+            ]
+          },
+          "video_url": {
+            "type": "string",
+            "description": "Reference video URL to base the video-to-video generation on. The AI will transform and enhance this video according to the prompt.",
+            "examples": [
+              "https://example.com/input-video.mp4"
+            ]
+          },
+          "watermark": {
+            "type": "string",
+            "description": "Optional watermark text content. An empty string indicates no watermark, while a non-empty string will display the specified text as a watermark in the video.",
+            "examples": [
+              "kie.ai"
+            ]
+          },
+          "upload_cn": {
+            "type": "boolean",
+            "description": "Optional. Defaults to false.",
+            "default": false,
+            "examples": [
+              false
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "description": "Video aspect ratio.",
+            "enum": [
+              "16:9",
+              "9:16",
+              "4:3",
+              "3:4",
+              "1:1",
+              "21:9"
+            ],
+            "examples": [
+              "16:9"
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "description": "Random seed. Set for reproducible generation.",
+            "examples": [
+              123456
+            ]
+          },
+          "reference_image": {
+            "type": "string",
+            "format": "uri",
+            "description": "Reference image URL to influence the style or content of the output.",
+            "examples": [
+              "https://example.com/reference.jpg"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "name": "kie_nvidia_nemotron_3_5_transcribe",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "result",
+      "type": "object",
+      "path": "data.response.resultObject"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "nvidia/nemotron-3-5-transcribe"
+        ],
+        "default": "nvidia/nemotron-3-5-transcribe",
+        "description": "The model name used for generation. This endpoint must use `nvidia/nemotron-3-5-transcribe`.",
+        "const": "nvidia/nemotron-3-5-transcribe"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent.",
+        "example": "https://your-domain.com/api/callback"
+      },
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Input parameters for the generation task.",
+        "properties": {
+          "audio_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Public URL of the audio to transcribe, or of a video with an audio track (only the sound is used). Must be directly downloadable without login; upload local files with the File Upload API first. Formats: MP3, WAV, M4A/AAC, FLAC, OGG/Opus, WEBM, MP4, MOV. Up to 60 minutes and 200 MB.",
+            "example": "https://static.aiquickdraw.com/tools/example/1793873594707_8fvLCiGf.mp3"
+          },
+          "timestamps": {
+            "type": "boolean",
+            "description": "When `true`, the result file also includes word-level start and end times (seconds) and speaker labels (`text_with_speakers`, `words`, `diarization`). Transcription only; cannot be combined with `target_language`. Default `false`.",
+            "example": true,
+            "default": false
+          },
+          "target_language": {
+            "type": "string",
+            "enum": [
+              "en",
+              "zh",
+              "ja",
+              "ko",
+              "fr",
+              "de",
+              "es",
+              "pt",
+              "it",
+              "ru",
+              "nl",
+              "pl",
+              "cs",
+              "sk",
+              "hi",
+              "bg",
+              "hr",
+              "da",
+              "et",
+              "fi",
+              "hu",
+              "lv",
+              "lt",
+              "ro",
+              "sl",
+              "sv",
+              "th",
+              "uk",
+              "ar",
+              "el",
+              "he",
+              "mt"
+            ],
+            "description": "Omit to transcribe in the spoken language. Set it to translate the speech into this language instead. Translation is supported to or from English: non-English speech into English (`en`), or English speech into another listed language. Cannot be combined with `timestamps: true`.\n\nOptions: en = English; zh = Chinese; ja = Japanese; ko = Korean; fr = French; de = German; es = Spanish; pt = Portuguese; it = Italian; ru = Russian; nl = Dutch; pl = Polish; cs = Czech; sk = Slovak; hi = Hindi; bg = Bulgarian; hr = Croatian; da = Danish; et = Estonian; fi = Finnish; hu = Hungarian; lv = Latvian; lt = Lithuanian; ro = Romanian; sl = Slovenian; sv = Swedish; th = Thai; uk = Ukrainian; ar = Arabic; el = Greek; he = Hebrew; mt = Maltese",
+            "example": "en"
+          }
+        },
+        "required": [
+          "audio_url"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

@@ -1,0 +1,136 @@
+{
+  "name": "kie_gpt_image_2_5_flare_image_to_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "gpt-image-2-5-flare-image-to-image",
+        "description": "The model name used for generation. This field is required. This endpoint must use the `gpt-image-2-5-flare-image-to-image` model.",
+        "enum": [
+          "gpt-image-2-5-flare-image-to-image"
+        ],
+        "examples": [
+          "gpt-image-2-5-flare-image-to-image"
+        ],
+        "type": "string",
+        "const": "gpt-image-2-5-flare-image-to-image"
+      },
+      "callBackUrl": {
+        "description": "Callback URL for task completion notifications. Optional parameter. If provided, the system will send a POST request to this URL when the task completes, whether it succeeds or fails. If omitted, no callback notification will be sent. To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification).",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the image-to-image task.",
+        "properties": {
+          "prompt": {
+            "description": "Text prompts, up to 20,000 characters.",
+            "examples": [
+              "Transform this product image into a premium e-commerce poster style."
+            ],
+            "type": "string"
+          },
+          "input_urls": {
+            "description": "Array of input image URLs.",
+            "examples": [
+              [
+                "https://example.com/"
+              ]
+            ],
+            "items": {
+              "format": "uri",
+              "type": "string"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "aspect_ratio": {
+            "description": "The aspect ratio of the generated image is set to auto by default. The 27:16, 16:27, 9:8 and 8:9 aspect ratios support 1K only. 2K and 4K are available for other aspect ratios.",
+            "enum": [
+              "auto",
+              "1:1",
+              "3:2",
+              "2:3",
+              "4:3",
+              "3:4",
+              "16:9",
+              "9:16",
+              "21:9",
+              "27:16",
+              "16:27",
+              "9:8",
+              "8:9"
+            ],
+            "type": "string"
+          },
+          "resolution": {
+            "description": "Image resolution. The background parameter is only available at 1K.",
+            "enum": [
+              "1K",
+              "2K",
+              "4K"
+            ],
+            "type": "string"
+          },
+          "background": {
+            "description": "Image background\nNote: This parameter is only supported when the resolution is 1K.",
+            "enum": [
+              "transparent",
+              "opaque",
+              "auto"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "name": "kie_grok_imagine_extend",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `grok-imagine/extend` for this endpoint",
+        "enum": [
+          "grok-imagine/extend"
+        ],
+        "default": "grok-imagine/extend",
+        "examples": [
+          "grok-imagine/extend"
+        ],
+        "const": "grok-imagine/extend"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "Receive the URL for the update of the video extension task completion. It is optional but recommended to use in a production environment. \n- When the video expansion is completed, the system will POST the task status and results to this URL.\n- The callback includes the generated extended video URL and task information.\n- Your callback endpoint should accept a POST request with a JSON payload containing the video results.\n- Alternatively, you can poll the task status using the task details retrieval endpoint.\n- To ensure the security of the callback, please refer to the [Webhook Verification Guide] (/common-api/webhook-verification) for the implementation method of signature verification.",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the video extension task",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "description": "Task ID from a previously successful video generation task. Required field.\n\n- task_id must be a successful grok-imagine/text-to-video or grok-imagine/image-to-video task.\n- The original video generation must have completed successfully\n- Only Kie AI–generated task IDs are supported",
+            "maxLength": 100,
+            "examples": [
+              "task_grok_12345678"
+            ]
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Text instructions describing the required movement of the video. Required field. \n- Provide a detailed description of how you would like the video to expand and continue.\n- You can specify camera movements, scene changes, object actions, etc.\n- The more specific the prompt words are, the more likely the generated effect will match your expectations.\n- Supports input in both Chinese and English.",
+            "examples": [
+              "The camera slowly pans forward, showing the protagonist walking deeper into the forest, with the sunlight filtering through the leaves and casting dappled shadows."
+            ]
+          },
+          "extend_at": {
+            "type": "number",
+            "description": "Required. Time point in the source video, in seconds (minimum 2), from which the extension starts.",
+            "default": 2,
+            "examples": [
+              2
+            ],
+            "minimum": 2
+          },
+          "extend_times": {
+            "type": "string",
+            "description": "6 or 10 (seconds).",
+            "enum": [
+              "6",
+              "10"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "prompt",
+          "extend_at",
+          "extend_times"
+        ]
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "examples": [
+      {
+        "model": "grok-imagine/extend",
+        "callBackUrl": "https://your-domain.com/api/callback",
+        "input": {
+          "task_id": "task_grok_12345678"
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

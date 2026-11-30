@@ -1,0 +1,154 @@
+{
+  "name": "kie_ltx_2_5_fast_audio_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The name of the model used for the generation task. Used for LTX 2.5 Fast audio-to-video.",
+        "enum": [
+          "ltx/2-5-fast-audio-to-video"
+        ],
+        "default": "ltx/2-5-fast-audio-to-video",
+        "const": "ltx/2-5-fast-audio-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "description": "The callback URL after the task is completed.",
+        "format": "uri"
+      },
+      "input": {
+        "type": "object",
+        "required": [
+          "audio_url",
+          "prompt"
+        ],
+        "properties": {
+          "audio_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Public URL of the input audio: speech, singing or music (MP3 / WAV / M4A / AAC / OGG / FLAC), at least 2 seconds, up to 50 MB. The output soundtrack is this audio.",
+            "default": "https://static.aiquickdraw.com/tools/example/1795063098042_TEPM4PQh.mp3",
+            "examples": [
+              "https://static.aiquickdraw.com/tools/example/1795063098042_TEPM4PQh.mp3"
+            ]
+          },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Optional. Public URL of a first-frame image (JPG / PNG / WEBP, up to 10 MB), for example a portrait for a talking video. If given, the output keeps the image's aspect ratio; otherwise the output is 16:9.",
+            "default": "https://static.aiquickdraw.com/tools/example/1795060017742_46uwCHq4.jpg",
+            "examples": [
+              "https://static.aiquickdraw.com/tools/example/1795060017742_46uwCHq4.jpg"
+            ]
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Text prompt, 1–5000 characters, any language. Describe the scene, action, camera and sound. Text inside quotes is spoken as dialogue in its original language. Write \"Shot 1 / Shot 2 …\" for multiple shots.",
+            "minLength": 1,
+            "maxLength": 5000,
+            "examples": [
+              "A friendly podcast host talks warmly to the camera in his home studio, leaning slightly toward the microphone, with natural head movements, lively facial expressions and small hand gestures that follow the rhythm of his speech. Static medium shot, soft warm lighting, shallow depth of field."
+            ]
+          },
+          "resolution": {
+            "type": "string",
+            "enum": [
+              "720p",
+              "1080p",
+              "1440p"
+            ],
+            "description": "Output resolution (short side). Billing depends on resolution.",
+            "default": "1080p",
+            "examples": [
+              "1080p"
+            ]
+          },
+          "fps": {
+            "type": "integer",
+            "enum": [
+              24,
+              25,
+              48,
+              50
+            ],
+            "default": 24,
+            "description": "Frame rate. Does not change the price. 48 and 50 fps allow up to 10 seconds.",
+            "examples": [
+              24
+            ]
+          },
+          "duration": {
+            "type": "number",
+            "minimum": 2,
+            "maximum": 20,
+            "description": "Optional. Output length in seconds, cut from the start of the audio: 2 to 20 (decimals allowed), at most 10 at 1440p or at 48 / 50 fps. If omitted, the video matches the length of the audio (audio longer than the limit is cut to the limit). The audio must not be shorter than this value.",
+            "examples": [
+              10
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647,
+            "description": "Optional random seed (0–2147483647). Random if omitted."
+          }
+        }
+      }
+    },
+    "examples": [
+      {
+        "model": "ltx/2-5-fast-audio-to-video",
+        "callBackUrl": "https://example.com/callback",
+        "input": {
+          "audio_url": "https://static.aiquickdraw.com/tools/example/1795063098042_TEPM4PQh.mp3",
+          "image_url": "https://static.aiquickdraw.com/tools/example/1795060017742_46uwCHq4.jpg",
+          "prompt": "A friendly podcast host talks warmly to the camera in his home studio, leaning slightly toward the microphone, with natural head movements, lively facial expressions and small hand gestures that follow the rhythm of his speech. Static medium shot, soft warm lighting, shallow depth of field.",
+          "resolution": "1080p",
+          "fps": 24
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

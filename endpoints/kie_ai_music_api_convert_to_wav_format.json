@@ -1,0 +1,93 @@
+{
+  "name": "kie_ai_music_api_convert_to_wav_format",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "audio",
+      "type": "audio_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "description": "The model name to use for generation. Required field.",
+        "examples": [
+          "ai-music-api/convert-to-wav-format"
+        ],
+        "enum": [
+          "ai-music-api/convert-to-wav-format"
+        ],
+        "const": "ai-music-api/convert-to-wav-format",
+        "default": "ai-music-api/convert-to-wav-format"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://api.example.com/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "description": "Unique identifier of the music generation task. This should be a task_id returned from either the \"Generate Music\" or \"Extend Music\" endpoints. To convert a separated stem, use the task_id of the Vocal & Instrument Stem Separation task instead.",
+            "examples": [
+              "5c79****be8e"
+            ]
+          },
+          "audio_id": {
+            "type": "string",
+            "description": "Unique identifier of the specific audio track to convert. This ID is returned in the callBackUrl data after music generation completes. For a separated stem, use the stem's id from the separation result (origin_data[].id).",
+            "examples": [
+              "e231****-****-****-****-****8cadc7dc"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "audio_id"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

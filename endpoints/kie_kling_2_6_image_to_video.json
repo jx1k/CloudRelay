@@ -1,0 +1,121 @@
+{
+  "name": "kie_kling_2_6_image_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "required": [
+      "model",
+      "input"
+    ],
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "kling-2.6/image-to-video"
+        ],
+        "default": "kling-2.6/image-to-video",
+        "description": "Name of the model used for the generation task. Required field.\n\n- This endpoint must use the `kling-2.6/image-to-video` model",
+        "examples": [
+          "kling-2.6/image-to-video"
+        ],
+        "const": "kling-2.6/image-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "Callback URL to receive notifications when the generation task is completed. Optional configuration, recommended for production environments.\n\n- After the task is completed, the system will POST the task status and results to this URL\n- The callback content includes the generated resource URL and task-related information\n- Your callback endpoint needs to support receiving POST requests with JSON payloads\n- You can also choose to call the task details endpoint to actively poll the task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "Text prompt (max 2,500 characters).",
+            "type": "string",
+            "maxLength": 2500,
+            "examples": [
+              "In a bright rehearsal room, sunlight streams through the windows, and a standing microphone is placed in the center of the room. [Campus band female lead singer] stands in front of the microphone with her eyes closed, and other members stand around her. [Campus band female lead singer, singing loudly] Lead vocal: \"I will do my best to heal you, with all my heart and soul...\" The background is a cappella harmonies, and the camera slowly pans around the band members."
+            ]
+          },
+          "image_urls": {
+            "description": "Image URLs for video generation. (Uploaded file URLs, not file content; supported types: image/jpeg, image/png; maximum file size: 10.0MB)",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "maxItems": 1,
+            "examples": [
+              [
+                "https://static.aiquickdraw.com/tools/example/1764851002741_i0lEiI8I.png"
+              ]
+            ]
+          },
+          "sound": {
+            "description": "Required. This parameter specifies whether the generated video contains sound (boolean: true/false)",
+            "type": "boolean",
+            "examples": [
+              false
+            ]
+          },
+          "duration": {
+            "description": "Required. Video duration (unit: seconds)",
+            "type": "string",
+            "enum": [
+              "5",
+              "10"
+            ],
+            "examples": [
+              "5"
+            ]
+          }
+        },
+        "required": [
+          "prompt",
+          "image_urls",
+          "sound",
+          "duration"
+        ]
+      }
+    }
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

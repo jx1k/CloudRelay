@@ -1,0 +1,157 @@
+{
+  "name": "kie_nano_banana_pro",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "aspect_ratio": {
+            "default": "1:1",
+            "description": "Aspect ratio of the generated image",
+            "enum": [
+              "1:1",
+              "2:3",
+              "3:2",
+              "3:4",
+              "4:3",
+              "4:5",
+              "5:4",
+              "9:16",
+              "16:9",
+              "21:9",
+              "auto"
+            ],
+            "examples": [
+              "1:1"
+            ],
+            "type": "string"
+          },
+          "image_input": {
+            "description": "Input images to transform or use as reference (supports up to 8 images) (File URL after upload, not file content; Accepted types: image/jpeg, image/png, image/webp; Max size: 30.0MB)",
+            "examples": [
+              []
+            ],
+            "items": {
+              "format": "uri",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "output_format": {
+            "description": "Output image format: png or jpg. Set this field explicitly.",
+            "enum": [
+              "png",
+              "jpg"
+            ],
+            "examples": [
+              "png"
+            ],
+            "type": "string"
+          },
+          "prompt": {
+            "description": "A text description of the image you want to generate (Max length: 20000 characters)",
+            "examples": [
+              "Comic poster: cool banana hero in shades leaps from sci-fi pad. Six panels: 1) 4K mountain landscape, 2) banana holds page of long multilingual text with auto translation, 3) Gemini 3 hologram for search/knowledge/reasoning, 4) camera UI sliders for angle focus color, 5) frame trio 1:1-9:16, 6) consistent banana poses. Footer shows Google icons. Tagline: Nano Banana Pro now on Kie AI."
+            ],
+            "maxLength": 20000,
+            "type": "string"
+          },
+          "resolution": {
+            "default": "1K",
+            "description": "Resolution of the generated image",
+            "enum": [
+              "1K",
+              "2K",
+              "4K"
+            ],
+            "examples": [
+              "1K"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object",
+        "x--orders": [
+          "aspect_ratio",
+          "image_input",
+          "output_format",
+          "prompt",
+          "resolution"
+        ],
+        "x--ignore-properties": []
+      },
+      "model": {
+        "default": "nano-banana-pro",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `nano-banana-pro` for this endpoint",
+        "enum": [
+          "nano-banana-pro"
+        ],
+        "examples": [
+          "nano-banana-pro"
+        ],
+        "type": "string",
+        "const": "nano-banana-pro"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object",
+    "x--orders": [
+      "callBackUrl",
+      "input",
+      "model"
+    ],
+    "x--ignore-properties": []
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

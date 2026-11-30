@@ -1,0 +1,173 @@
+{
+  "name": "kie_grok_imagine_image_to_video",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "videos",
+      "type": "video_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "type": "object",
+    "properties": {
+      "model": {
+        "type": "string",
+        "enum": [
+          "grok-imagine/image-to-video"
+        ],
+        "default": "grok-imagine/image-to-video",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `grok-imagine/image-to-video` for this endpoint",
+        "examples": [
+          "grok-imagine/image-to-video"
+        ],
+        "const": "grok-imagine/image-to-video"
+      },
+      "callBackUrl": {
+        "type": "string",
+        "format": "uri",
+        "description": "The URL to receive video generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when video generation completes\n- Callback includes generated video URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing video results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ]
+      },
+      "input": {
+        "type": "object",
+        "description": "Input parameters for the video generation task",
+        "properties": {
+          "image_urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "description": "Provide an external image URL as a reference for video generation. Up to 7 images are supported. Do not use it simultaneously with task_id. In your prompt, reference an uploaded image by typing @image(n) followed by a space (for example: @image1 a sunset over the ocean).\n- Supports JPEG, PNG, and WEBP formats\n- Maximum file size for each image: 10MB\n- The Spicy mode is not available when using external images\n- The array can contain a maximum of seven URLs\n- Only one is supported when the resolution is 1080p.",
+            "maxItems": 7,
+            "examples": [
+              [
+                "https://file.aiquickdraw.com/custom-page/akr/section-images/1762247692373tw5di116.png"
+              ]
+            ]
+          },
+          "task_id": {
+            "type": "string",
+            "description": "Task ID from a previously generated Grok image. Use with index to select a specific image. Do not use with image_urls.\n\n- Use task ID from grok-imagine/text-to-image generations\n- Supports all modes including Spicy\n- Maximum length: 100 characters",
+            "maxLength": 100,
+            "examples": [
+              "task_grok_12345678"
+            ]
+          },
+          "index": {
+            "type": "integer",
+            "description": "When using task_id, the 0-based index of the image to use. A grok-imagine/text-to-image task returns 2 images, so valid values are 0 and 1. Default 0.\n\n- Ignored if image_urls is provided",
+            "minimum": 0,
+            "maximum": 1,
+            "default": 0,
+            "examples": [
+              0
+            ]
+          },
+          "prompt": {
+            "type": "string",
+            "description": "Text prompt describing the desired video motion. Optional field.\n\n- Should be detailed and specific about the desired visual motion\n- Describe movement, action sequences, camera work, and timing\n- Include details about subjects, environments, and motion dynamics\n- Maximum length: 5000 characters\n- Supports English language prompts",
+            "examples": [
+              "POV hand comes into frame handing the girl a cup of take away coffee, the girl steps out of the screen looking tired, then takes it and she says happily: \"thanks! Back to work\" she exits the frame and walks right to a different part of the office."
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "description": "Specifies the generation mode affecting the style and intensity of motion. Note: Spicy mode is not available for external image inputs.\n\n- **fun**: More creative and playful interpretation\n- **normal**: Balanced approach with good motion quality\n- **spicy**: More dynamic and intense motion effects (not available for external images)\n\nDefault: normal",
+            "enum": [
+              "fun",
+              "normal",
+              "spicy"
+            ],
+            "default": "normal",
+            "examples": [
+              "normal"
+            ]
+          },
+          "duration": {
+            "type": "string",
+            "description": "The duration of the generated video (in seconds) (6-30). (Minimum: 6, Maximum: 30, Step: 1)"
+          },
+          "resolution": {
+            "type": "string",
+            "description": "The resolution of the generated video.",
+            "enum": [
+              "480p",
+              "720p",
+              "1080p"
+            ],
+            "default": "480p",
+            "examples": [
+              "480p"
+            ]
+          },
+          "aspect_ratio": {
+            "type": "string",
+            "description": "Image ratio selection only applies to multi-image generation mode. In single-image mode, the video width and height are referenced to the image width and height.",
+            "enum": [
+              "2:3",
+              "3:2",
+              "1:1",
+              "16:9",
+              "9:16"
+            ],
+            "default": "16:9"
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        }
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "examples": [
+      {
+        "model": "grok-imagine/image-to-video",
+        "callBackUrl": "https://your-domain.com/api/callback",
+        "input": {
+          "image_urls": [
+            "https://file.aiquickdraw.com/custom-page/akr/section-images/1762247692373tw5di116.png"
+          ],
+          "prompt": "POV hand comes into frame handing the girl a cup of take away coffee, the girl steps out of the screen looking tired, then takes it and she says happily: \"thanks! Back to work\" she exits the frame and walks right to a different part of the office.",
+          "mode": "normal"
+        }
+      }
+    ]
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "name": "kie_google_nano_banana",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "callBackUrl": {
+        "description": "The URL to receive generation task completion updates. Optional but recommended for production use.\n\n- System will POST task status and results to this URL when generation completes\n- Callback includes generated content URLs and task information\n- Your callback endpoint should accept POST requests with JSON payload containing results\n- Alternatively, use the Get Task Details endpoint to poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "aspect_ratio": {
+            "description": "Aspect ratio of the output image. Set this field explicitly.",
+            "enum": [
+              "1:1",
+              "9:16",
+              "16:9",
+              "3:4",
+              "4:3",
+              "3:2",
+              "2:3",
+              "5:4",
+              "4:5",
+              "21:9",
+              "auto"
+            ],
+            "examples": [
+              "1:1"
+            ],
+            "type": "string"
+          },
+          "image_size": {
+            "default": "1:1",
+            "deprecated": true,
+            "description": "The aspect ratio of the generated image (this parameter has been replaced by aspect_ratio; please use the latest aspect_ratio parameter).",
+            "enum": [
+              "1:1",
+              "9:16",
+              "16:9",
+              "3:4",
+              "4:3",
+              "3:2",
+              "2:3",
+              "5:4",
+              "4:5",
+              "21:9",
+              "auto"
+            ],
+            "examples": [
+              "1:1"
+            ],
+            "type": "string"
+          },
+          "output_format": {
+            "default": "png",
+            "description": "Output format for the images",
+            "enum": [
+              "png",
+              "jpeg"
+            ],
+            "examples": [
+              "png"
+            ],
+            "type": "string"
+          },
+          "prompt": {
+            "description": "The prompt for image generation (Max length: 20000 characters)",
+            "examples": [
+              "A surreal painting of a giant banana floating in space, stars and galaxies in the background, vibrant colors, digital art"
+            ],
+            "maxLength": 20000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object",
+        "x--orders": [
+          "aspect_ratio",
+          "image_size",
+          "output_format",
+          "prompt"
+        ],
+        "x--ignore-properties": []
+      },
+      "model": {
+        "default": "google/nano-banana",
+        "description": "The model name to use for generation. Required field.\n\n- Must be `google/nano-banana` for this endpoint",
+        "enum": [
+          "google/nano-banana"
+        ],
+        "examples": [
+          "google/nano-banana"
+        ],
+        "type": "string",
+        "const": "google/nano-banana"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object",
+    "x--orders": [
+      "callBackUrl",
+      "input",
+      "model"
+    ],
+    "x--ignore-properties": []
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}

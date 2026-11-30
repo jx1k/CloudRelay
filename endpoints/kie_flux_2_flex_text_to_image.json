@@ -1,0 +1,119 @@
+{
+  "name": "kie_flux_2_flex_text_to_image",
+  "provider": "kie",
+  "base_url": "https://api.kie.ai",
+  "path": "/api/v1/jobs/createTask",
+  "method": "POST",
+  "auth": {
+    "header": "Authorization",
+    "prefix": "Bearer "
+  },
+  "execution": {
+    "mode": "queue",
+    "poll_interval_sec": 3.0,
+    "max_wait_sec": 900.0,
+    "request_id_path": "data.taskId",
+    "status_url_template": "https://api.kie.ai/api/v1/jobs/recordInfo?taskId={request_id}",
+    "response_source": "status",
+    "status_field": "data.state",
+    "completed_values": [
+      "success"
+    ],
+    "failed_values": [
+      "fail"
+    ]
+  },
+  "outputs": [
+    {
+      "name": "images",
+      "type": "image_url",
+      "path": "data.response.resultUrls[*]"
+    }
+  ],
+  "request_schema": {
+    "properties": {
+      "model": {
+        "default": "flux-2/flex-text-to-image",
+        "description": "Model name for the generation task. Required field.\n\n- This endpoint must use the `flux-2/flex-text-to-image` model",
+        "enum": [
+          "flux-2/flex-text-to-image"
+        ],
+        "examples": [
+          "flux-2/flex-text-to-image"
+        ],
+        "type": "string",
+        "const": "flux-2/flex-text-to-image"
+      },
+      "callBackUrl": {
+        "description": "Callback URL to receive notifications when the generation task is completed. Optional configuration, recommended for production environments.\n\n- After the task is generated, the system will POST task status and results to this URL\n- The callback content includes the generated resource URL and task-related information\n- Your callback endpoint needs to support receiving POST requests with JSON payloads\n- Alternatively, you can call the task details endpoint to actively poll task status\n- To ensure callback security, see [Webhook Verification Guide](/common-api/webhook-verification) for signature verification implementation",
+        "examples": [
+          "https://your-domain.com/api/callback"
+        ],
+        "format": "uri",
+        "type": "string"
+      },
+      "input": {
+        "description": "Input parameters for the generation task",
+        "properties": {
+          "prompt": {
+            "description": "Generation prompt, length must be between 3-5000 characters. (Maximum length: 5000 characters)",
+            "examples": [
+              "A humanoid figure with a vintage television set for a head, featuring a green-tinted screen displaying a `Hello FLUX.2` writing in ASCII font. The figure is wearing a yellow raincoat, and there are various wires and components attached to the television. The background is cloudy and indistinct, suggesting an outdoor setting"
+            ],
+            "maxLength": 5000,
+            "type": "string"
+          },
+          "aspect_ratio": {
+            "description": "Required. Aspect ratio of the generated image.",
+            "enum": [
+              "1:1",
+              "4:3",
+              "3:4",
+              "16:9",
+              "9:16",
+              "3:2",
+              "2:3"
+            ],
+            "examples": [
+              "1:1"
+            ],
+            "type": "string"
+          },
+          "resolution": {
+            "description": "Required. Output image resolution.",
+            "enum": [
+              "1K",
+              "2K"
+            ],
+            "examples": [
+              "1K"
+            ],
+            "type": "string"
+          },
+          "nsfw_checker": {
+            "type": "boolean",
+            "description": "Defaults to false. When false, no additional content filtering is applied and results are returned directly by the model."
+          }
+        },
+        "required": [
+          "prompt",
+          "aspect_ratio",
+          "resolution"
+        ],
+        "type": "object"
+      }
+    },
+    "required": [
+      "model",
+      "input"
+    ],
+    "type": "object"
+  },
+  "response_schema": {
+    "type": "object",
+    "required": [
+      "code",
+      "data"
+    ]
+  }
+}
