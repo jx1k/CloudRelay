@@ -142,6 +142,31 @@ methods perform one HTTP step each and read job ids, URLs, and state values from
 
 The client never downloads media. `outputs` holds URLs; fetching the bytes is up to you.
 
+## Uploading local files
+
+Generation endpoints take URLs and asset ids, not file bytes. `upload_file` sends a local file to a
+multipart upload endpoint and returns the JSON body, or one value from it:
+
+```python
+from pathlib import Path
+
+from CloudRelay import upload_file
+
+url = upload_file(
+    "https://uploads.example.com/files",
+    Path("fox.png"),
+    api_key="...",
+    fields={"kind": "image"},
+    url_path="data.url",
+)
+
+client.call({"input": {"prompt": "a red fox", "image_url": url}})
+```
+
+Point `url` at the upload endpoint your provider documents. `field` is the file form field name,
+default `file`. `fields` adds text fields, `content_type` overrides the MIME type guessed from the
+filename, and `http` accepts a configured `httpx.Client`.
+
 ## Use from another project
 
 Install the checkout into the other project:

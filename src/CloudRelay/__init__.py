@@ -16,6 +16,7 @@ from .exceptions import (
     SpecError,
 )
 from .spec import EndpointSpec
+from .upload import upload_file
 
 __all__ = [
     "APIError",
@@ -33,4 +34,5 @@ __all__ = [
     "SpecError",
     "load_endpoint",
     "load_endpoints",
+    "upload_file",
 ]

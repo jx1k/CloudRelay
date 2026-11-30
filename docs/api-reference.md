@@ -5,7 +5,7 @@ Everything importable from the package:
 ```python
 from CloudRelay import (
     SchemaAPIClient, EndpointSpec, Job, JobStatus,
-    load_endpoint, load_endpoints,
+    load_endpoint, load_endpoints, upload_file,
     APIError, CloudRelayError, ConfigurationError, ExtractionError,
     PollingCancelled, QueueTimeout, ResponseValidationError, SchemaValidationError, SpecError,
 )
@@ -139,6 +139,19 @@ load_endpoints(path) -> dict[str, EndpointSpec]
 
 `load_endpoint` reads one JSON file. `load_endpoints` reads a file or every `*.json` under a folder,
 recursively, and returns them keyed by `name`. A duplicate name or an invalid schema raises `SpecError`.
+
+## upload_file
+
+```python
+upload_file(url, path, api_key=None, *, field="file", fields=None, headers=None,
+            content_type=None, url_path=None, timeout=120.0, http=None)
+```
+
+Posts `path` as `multipart/form-data` and returns the parsed JSON response. `api_key` adds an
+`Authorization: Bearer` header, `headers` adds or overrides other headers, `field` names the file part,
+and `fields` adds text parts. The MIME type is guessed from the filename unless `content_type` is set.
+`url_path` returns a single value from the response instead of the whole body. Raises `APIError` for an
+unreadable file, a non-2xx status, or a non-JSON body.
 
 ## Exceptions
 
