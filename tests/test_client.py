@@ -218,6 +218,29 @@ def test_queue_polls_status_then_fetches_final_response():
     assert result["outputs"]["images"] == ["https://cdn.test/out.png"]
 
 
+def test_queue_reports_progress_on_every_poll():
+    statuses = iter(["IN_QUEUE", "IN_PROGRESS", "COMPLETED"])
+    seen = []
+
+    def handler(request):
+        if request.method == "POST":
+            return httpx.Response(200, json=submit_response())
+        if request.url.path.startswith("/status/"):
+            return httpx.Response(200, json={"status": next(statuses)})
+        return httpx.Response(200, json={"images": [{"url": "https://cdn.test/out.png"}]})
+
+    with make_client(handler, make_spec(QUEUE)) as client:
+        client.call({"prompt": "a cat"}, on_progress=seen.append)
+
+    assert [item.polls for item in seen] == [1, 2, 3]
+    assert [item.state for item in seen] == ["IN_QUEUE", "IN_PROGRESS", "COMPLETED"]
+    assert all(item.endpoint == "queued" for item in seen)
+    assert all(item.request_id == "req-1" for item in seen)
+    assert all(item.max_wait_sec == 1.0 for item in seen)
+    assert seen[0].elapsed_sec >= 0
+    assert seen[2].elapsed_sec >= seen[0].elapsed_sec
+
+
 def test_queue_logs_submission_and_completion(caplog):
     statuses = iter(["COMPLETED"])
 

@@ -4,7 +4,7 @@ Everything importable from the package:
 
 ```python
 from CloudRelay import (
-    SchemaAPIClient, EndpointSpec, Job, JobStatus,
+    SchemaAPIClient, EndpointSpec, Job, JobStatus, Progress,
     load_endpoint, load_endpoints,
     APIError, CloudRelayError, ConfigurationError, ExtractionError,
     PollingCancelled, QueueTimeout, ResponseValidationError, SchemaValidationError, SpecError,
@@ -30,7 +30,7 @@ Executes exactly one endpoint. Use it as a context manager; the HTTP connection 
 
 | Method | Returns | HTTP calls |
 | --- | --- | --- |
-| `call(payload, file=None, should_cancel=None, on_status=None)` | result dict | Submit, then poll until a terminal state. Blocks. |
+| `call(payload, file=None, should_cancel=None, on_status=None, on_progress=None)` | result dict | Submit, then poll until a terminal state. Blocks. |
 | `submit(payload, file=None)` | `Job` | One POST. No waiting. |
 | `status(job)` | `JobStatus` | One GET. |
 | `result(job, status=None)` | result dict | Final GET, or the terminal status payload. |
@@ -56,6 +56,7 @@ The result dict has four keys:
 
 - `should_cancel`: called before each poll. Return `True` to raise `PollingCancelled` between iterations.
 - `on_status`: called with the state value whenever it changes, including the terminal state.
+- `on_progress`: called with a `Progress` on every poll, for time-based status displays.
 
 ## Job
 
@@ -78,6 +79,19 @@ Returned by `status()`.
 | `done` | `state` is in `completed_values`. |
 | `failed` | `state` is in `failed_values`. |
 | `raw` | Raw JSON of the status response. |
+
+## Progress
+
+Passed to `on_progress` on every poll of a queue endpoint.
+
+| Field | Meaning |
+| --- | --- |
+| `endpoint` | Endpoint name. |
+| `request_id` | Remote job id, or `None`. |
+| `state` | State value read from `status_field`. |
+| `elapsed_sec` | Seconds since the call started. |
+| `polls` | Number of status requests so far, starting at 1. |
+| `max_wait_sec` | The endpoint's polling budget. |
 
 ## EndpointSpec
 

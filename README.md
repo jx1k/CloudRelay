@@ -160,17 +160,25 @@ INFO logs the submission, the start of waiting, and the terminal state. DEBUG ad
 every HTTP request. Retries log at WARNING with the exception. The CLI has the same switch:
 `--log-level DEBUG`.
 
-For a console status line, use `on_status`. tqdm stays optional and is not a dependency:
+For a console status line, use `on_progress`. It fires on every poll with the state, elapsed seconds,
+poll count, request id, and the endpoint's wait budget. tqdm stays optional and is not a dependency:
 
 ```python
 from tqdm import tqdm
 
-with tqdm(total=1, bar_format="{desc}", desc="submitting") as bar:
-    result = client.call(
-        payload,
-        on_status=lambda state: bar.set_description(state),
-    )
+spec = load_endpoint("endpoints/examples/example_queue.json")
+with SchemaAPIClient(spec, key) as client:
+    with tqdm(total=spec.execution.max_wait_sec, unit="s", desc="waiting") as bar:
+        def report(progress):
+            bar.n = min(progress.elapsed_sec, bar.total)
+            bar.set_description(f"{progress.state} (poll {progress.polls})")
+            bar.refresh()
+
+        result = client.call(payload, on_progress=report)
 ```
+
+`on_status` still exists for state changes only. The bar above measures elapsed time against
+`max_wait_sec`, not job completion, since providers do not report a percentage.
 
 ## Uploading local files
 

@@ -68,6 +68,18 @@ class JobStatus:
     raw: Any
 
 
+@dataclass(frozen=True)
+class Progress:
+    """Snapshot passed to on_progress on every poll of a queue endpoint."""
+
+    endpoint: str
+    request_id: str | None
+    state: Any
+    elapsed_sec: float
+    polls: int
+    max_wait_sec: float
+
+
 class SchemaAPIClient:
     """Executes one endpoint. call() blocks; submit(), status(), and result() expose the steps."""
 
@@ -109,11 +121,13 @@ class SchemaAPIClient:
         file: str | Path | None = None,
         should_cancel: Callable[[], bool] | None = None,
         on_status: Callable[[Any], None] | None = None,
+        on_progress: Callable[["Progress"], None] | None = None,
     ) -> dict[str, Any]:
         """Submit, poll until finished, and return the normalized result.
 
         Convenience wrapper around submit(), status(), and result(). Use those three directly
-        when the polling loop belongs to the caller.
+        when the polling loop belongs to the caller. on_status fires on state changes;
+        on_progress fires on every poll with elapsed time and poll count.
         """
         job = self.submit(payload, file)
         spec = self._spec
@@ -129,7 +143,9 @@ class SchemaAPIClient:
             job.request_id,
             execution.max_wait_sec,
         )
-        deadline = time.monotonic() + execution.max_wait_sec
+        started = time.monotonic()
+        deadline = started + execution.max_wait_sec
+        polls = 0
         last_state = None
         while True:
             if should_cancel is not None and should_cancel():
@@ -138,6 +154,18 @@ class SchemaAPIClient:
                 )
 
             status = self.status(job)
+            polls += 1
+            if on_progress is not None:
+                on_progress(
+                    Progress(
+                        endpoint=spec.name,
+                        request_id=job.request_id,
+                        state=status.state,
+                        elapsed_sec=time.monotonic() - started,
+                        polls=polls,
+                        max_wait_sec=execution.max_wait_sec,
+                    )
+                )
             if status.state != last_state:
                 logger.debug("%s: task %s is %s", spec.name, job.request_id, status.state)
                 if on_status is not None:
