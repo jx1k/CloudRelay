@@ -46,7 +46,7 @@ import os
 
 from CloudRelay import SchemaAPIClient, load_endpoint
 
-spec = load_endpoint("endpoints/example_sync.json")
+spec = load_endpoint("endpoints/examples/example_sync.json")
 with SchemaAPIClient(spec, os.environ["EXAMPLE_API_KEY"]) as client:
     result = client.call({"prompt": "a red fox"})
 ```
@@ -93,7 +93,7 @@ folder for a catalog and pick a slug. To add a provider, follow
 from CloudRelay import SchemaAPIClient, load_endpoint, load_endpoints
 
 # one endpoint file
-spec = load_endpoint("endpoints/example_sync.json")
+spec = load_endpoint("endpoints/examples/example_sync.json")
 with SchemaAPIClient(spec, api_key="...") as client:
     result = client.call({"prompt": "a red fox"})
 
@@ -154,11 +154,11 @@ from CloudRelay import SchemaAPIClient, load_endpoint
 
 key = os.environ["EXAMPLE_API_KEY"]
 
-with SchemaAPIClient(load_endpoint("endpoints/kie_file_upload.json"), key) as uploader:
+with SchemaAPIClient(load_endpoint("endpoints/kie/uploads/kie_file_upload.json"), key) as uploader:
     result = uploader.call({"uploadPath": "images", "fileName": "fox.png"}, file="fox.png")
 url = result["outputs"]["url"][0]
 
-with SchemaAPIClient(load_endpoint("endpoints/kie_bytedance_seedance_2.json"), key) as client:
+with SchemaAPIClient(load_endpoint("endpoints/kie/models/kie_bytedance_seedance_2.json"), key) as client:
     result = client.call({"input": {"prompt": "a red fox", "image_url": url}})
 ```
 
@@ -180,7 +180,7 @@ the consuming project, not in the wheel:
 ```python
 from CloudRelay import SchemaAPIClient, load_endpoint
 
-spec = load_endpoint("path/to/endpoints/example_sync.json")
+spec = load_endpoint("path/to/endpoints/examples/example_sync.json")
 with SchemaAPIClient(spec, api_key="...") as client:
     result = client.call({"prompt": "a red fox"})
     print(result["request_id"], result["outputs"]["images"])

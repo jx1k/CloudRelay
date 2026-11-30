@@ -169,7 +169,9 @@ def test_client_accepts_raw_endpoint_json():
 
 
 def test_client_calls_a_spec_loaded_from_a_file():
-    spec = load_endpoint(Path(__file__).resolve().parents[1] / "endpoints" / "example_sync.json")
+    spec = load_endpoint(
+        Path(__file__).resolve().parents[1] / "endpoints" / "examples" / "example_sync.json"
+    )
 
     def handler(request):
         return httpx.Response(200, json={"data": [{"url": "https://cdn.test/one.png"}]})

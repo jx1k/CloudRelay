@@ -3,6 +3,18 @@
 Instructions for adding support for a new JSON media API. Read one doc page, write one JSON file,
 verify locally. No Python changes; the engine is generic.
 
+## Layout
+
+```text
+endpoints/
+  examples/              generic examples
+  <provider>/models/     one spec per model
+  <provider>/uploads/    multipart upload endpoints
+  <provider>/utilities/  endpoints that operate on an existing task
+```
+
+`load_endpoints` reads recursively, so nesting does not affect loading.
+
 ## Fast path
 
 1. Copy the endpoint's request example from the provider docs. That is your `request_schema` body,
@@ -179,7 +191,7 @@ Queue with a returned status URL and a separate result GET: same fields, keep `s
 1. Load it, which compiles both schemas:
 
    ```pwsh
-   python -c "from CloudRelay import load_endpoint; print(load_endpoint('endpoints/name.json').url)"
+   python -c "from CloudRelay import load_endpoint; print(load_endpoint('endpoints/<provider>/models/<name>.json').url)"
    ```
 
 2. Check local validation with a dummy key so no request is attempted:

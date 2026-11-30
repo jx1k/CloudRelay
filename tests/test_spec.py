@@ -97,7 +97,9 @@ def test_endpoint_without_outputs_is_rejected():
 
 
 def test_load_endpoints_accepts_a_single_spec_file():
-    spec_file = Path(__file__).resolve().parents[1] / "endpoints" / "example_sync.json"
+    spec_file = (
+        Path(__file__).resolve().parents[1] / "endpoints" / "examples" / "example_sync.json"
+    )
 
     specs = load_endpoints(spec_file)
 
