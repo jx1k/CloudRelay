@@ -13,6 +13,8 @@ queued jobs, and extracts asset URLs. No web server, no UI, no PyTorch imports.
 
 Requires Python 3.10+.
 
+With pip:
+
 ```pwsh
 python -m venv .venv
 .venv\Scripts\activate
@@ -20,8 +22,17 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
-On Linux or macOS, activate with `source .venv/bin/activate`. For development, install the test tools
-with `pip install -e ".[dev]"`. The editable install provides the `cloudrelay` command; without it, use
+On macOS or Linux, activate with `source .venv/bin/activate`.
+
+With [uv](https://docs.astral.sh/uv/):
+
+```pwsh
+uv venv
+uv pip install -e .
+```
+
+For development, install the test tools with `pip install -e ".[dev]"` or
+`uv pip install -e ".[dev]"`. The editable install provides the `cloudrelay` command; without it, use
 `python -m CloudRelay.cli`.
 
 ## API keys
@@ -36,12 +47,27 @@ import os
 from CloudRelay import SchemaAPIClient, load_endpoint
 
 spec = load_endpoint("endpoints/example_sync.json")
-with SchemaAPIClient(spec, os.environ["MY_EXAMPLE_KEY"]) as client:
+with SchemaAPIClient(spec, os.environ["EXAMPLE_API_KEY"]) as client:
     result = client.call({"prompt": "a red fox"})
 ```
 
-One client handles one endpoint and one key. The variable name is yours; the examples below use
-`EXAMPLE_API_KEY` as a placeholder. A missing key raises `ConfigurationError` before any request.
+### Setting the variable
+
+Substitute your own name for `EXAMPLE_API_KEY`. The module reads nothing itself, so the variable only
+has to exist where your code runs.
+
+| Shell | Command |
+| --- | --- |
+| PowerShell, current window | `$env:EXAMPLE_API_KEY = "your-key"` |
+| PowerShell, future windows | `setx EXAMPLE_API_KEY "your-key"` |
+| Command Prompt | `set EXAMPLE_API_KEY=your-key` |
+| macOS or Linux | `export EXAMPLE_API_KEY="your-key"` |
+
+For persistence on macOS and Linux, append the export line to `~/.zshrc` (zsh, the default on macOS) or
+`~/.bashrc` (bash), then open a new shell. `setx` also only affects new windows.
+
+One client handles one endpoint and one key. A missing key raises `ConfigurationError` before any
+request.
 
 ## CLI
 
