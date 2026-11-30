@@ -11,7 +11,13 @@ from typing import Any, Callable, Mapping
 from urllib.parse import quote
 
 import httpx
-from tenacity import Retrying, retry_if_exception, stop_after_attempt, wait_exponential_jitter
+from tenacity import (
+    Retrying,
+    before_sleep_log,
+    retry_if_exception,
+    stop_after_attempt,
+    wait_exponential_jitter,
+)
 
 from .exceptions import (
     APIError,
@@ -112,9 +118,17 @@ class SchemaAPIClient:
         job = self.submit(payload, file)
         spec = self._spec
         if spec.execution.mode == "sync":
-            return self._result(None, spec.validate_response(job.submitted))
+            result = self._result(None, spec.validate_response(job.submitted))
+            logger.info("%s: request completed", spec.name)
+            return result
 
         execution = spec.execution
+        logger.info(
+            "%s: waiting for task %s (up to %ss)",
+            spec.name,
+            job.request_id,
+            execution.max_wait_sec,
+        )
         deadline = time.monotonic() + execution.max_wait_sec
         last_state = None
         while True:
@@ -131,8 +145,14 @@ class SchemaAPIClient:
                 last_state = status.state
 
             if status.done:
+                logger.info(
+                    "%s: task %s finished as %s", spec.name, job.request_id, status.state
+                )
                 break
             if status.failed:
+                logger.warning(
+                    "%s: task %s failed as %s", spec.name, job.request_id, status.state
+                )
                 raise APIError(
                     f"{spec.name}: job {job.request_id} ended with status {status.state}",
                     body=_snippet(json.dumps(status.raw, default=str)),
@@ -176,7 +196,10 @@ class SchemaAPIClient:
                 file_path=file_path,
             )
         )
-        return self._job(submitted)
+        job = self._job(submitted)
+        if job.request_id:
+            logger.info("%s: submitted task %s", spec.name, job.request_id)
+        return job
 
     def status(self, job: Job) -> JobStatus:
         """Check the job once and report its current state."""
@@ -300,6 +323,7 @@ class SchemaAPIClient:
             stop=stop_after_attempt(self._max_attempts),
             wait=self._retry_wait,
             reraise=True,
+            before_sleep=before_sleep_log(logger, logging.WARNING),
         )
         try:
             return retrying(

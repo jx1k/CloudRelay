@@ -38,6 +38,9 @@ Executes exactly one endpoint. Use it as a context manager; the HTTP connection 
 
 `file` is a local path for a multipart endpoint and is rejected for JSON endpoints.
 
+Logs go to the `CloudRelay` logger (`CloudRelay.client`) at INFO for submission, waiting, and terminal
+states, at DEBUG for polls and requests, and at WARNING for retries. The package installs no handlers.
+
 The result dict has four keys:
 
 ```python

@@ -1,5 +1,6 @@
 import copy
 import json
+import logging
 from pathlib import Path
 
 import httpx
@@ -215,6 +216,25 @@ def test_queue_polls_status_then_fetches_final_response():
     assert len(status_calls) == 3
     assert result["request_id"] == "req-1"
     assert result["outputs"]["images"] == ["https://cdn.test/out.png"]
+
+
+def test_queue_logs_submission_and_completion(caplog):
+    statuses = iter(["COMPLETED"])
+
+    def handler(request):
+        if request.method == "POST":
+            return httpx.Response(200, json=submit_response())
+        if request.url.path.startswith("/status/"):
+            return httpx.Response(200, json={"status": next(statuses)})
+        return httpx.Response(200, json={"images": [{"url": "https://cdn.test/out.png"}]})
+
+    with caplog.at_level(logging.INFO, logger="CloudRelay.client"):
+        with make_client(handler, make_spec(QUEUE)) as client:
+            client.call({"prompt": "a cat"})
+
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("submitted task req-1" in message for message in messages)
+    assert any("finished as COMPLETED" in message for message in messages)
 
 
 def test_queue_failed_status_raises_with_request_id():

@@ -142,6 +142,36 @@ methods perform one HTTP step each and read job ids, URLs, and state values from
 
 The client never downloads media. `outputs` holds URLs; fetching the bytes is up to you.
 
+## Logging and progress
+
+The package uses the standard `logging` module under the `CloudRelay` logger and configures no handlers.
+Set the level in your application:
+
+```python
+import logging
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+
+# or only this package
+logging.getLogger("CloudRelay").setLevel(logging.DEBUG)
+```
+
+INFO logs the submission, the start of waiting, and the terminal state. DEBUG adds every poll result and
+every HTTP request. Retries log at WARNING with the exception. The CLI has the same switch:
+`--log-level DEBUG`.
+
+For a console status line, use `on_status`. tqdm stays optional and is not a dependency:
+
+```python
+from tqdm import tqdm
+
+with tqdm(total=1, bar_format="{desc}", desc="submitting") as bar:
+    result = client.call(
+        payload,
+        on_status=lambda state: bar.set_description(state),
+    )
+```
+
 ## Uploading local files
 
 Uploads are endpoint specs too. An upload spec sets `"request_encoding": "multipart"` and names the
