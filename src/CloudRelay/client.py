@@ -76,27 +76,25 @@ class Progress:
     max_wait_sec: float
 
 
-class SchemaAPIClient:
-    """A reusable HTTP session. Each call names its endpoint; api_key is the default key."""
+class Client:
+    """A reusable HTTP session. Each call names its endpoint and its api_key."""
 
     def __init__(
         self,
-        api_key: str | None = None,
         *,
         timeout: float = 60.0,
         max_attempts: int = 4,
         retry_delay: Callable[[int], float] | None = None,
         http: requests.Session | None = None,
     ) -> None:
-        """api_key: default key for calls that do not pass their own."""
-        self._api_key = api_key
+        """Transport settings only. Pass api_key to each call."""
         self._timeout = timeout
         self._http = http if http is not None else requests.Session()
         self._owns_http = http is None
         self._max_attempts = max_attempts
         self._retry_delay = retry_delay if retry_delay is not None else _default_delay
 
-    def __enter__(self) -> "SchemaAPIClient":
+    def __enter__(self) -> "Client":
         return self
 
     def __exit__(self, *exc_info: object) -> None:
@@ -333,8 +331,7 @@ class SchemaAPIClient:
     def _auth_headers(self, spec: EndpointSpec, api_key: str | None) -> dict[str, str]:
         if spec.auth is None:
             return {}
-        key = (api_key if api_key is not None else self._api_key) or ""
-        key = key.strip()
+        key = (api_key or "").strip()
         if not key:
             raise ConfigurationError(
                 f"{spec.name}: pass api_key= when calling an endpoint that needs auth"
@@ -473,7 +470,7 @@ def call(
     http: requests.Session | None = None,
 ) -> dict[str, Any]:
     """One-shot call: opens a session, runs the endpoint, closes the session."""
-    with SchemaAPIClient(
+    with Client(
         timeout=timeout,
         max_attempts=max_attempts,
         retry_delay=retry_delay,

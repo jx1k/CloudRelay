@@ -33,22 +33,22 @@ uv pip install -e .
 
 For development, install the test tools with `pip install -e ".[dev]"` or
 `uv pip install -e ".[dev]"`. The editable install provides the `cloudrelay` command; without it, use
-`python -m CloudRelay.cli`.
+`python -m cloudrelay.cli`.
 
 ## API keys
 
 The module never reads environment variables, and no key is stored in an endpoint file. `auth` only
 declares how the header is built: `header` and `prefix`. The caller decides where the key comes from
-and passes the value to the client or to one call:
+and passes it to each call:
 
 ```python
 import os
 
-from CloudRelay import SchemaAPIClient, load_endpoint
+from cloudrelay import Client, load_endpoint
 
 spec = load_endpoint("endpoints/examples/example_sync.json")
-with SchemaAPIClient(os.environ["EXAMPLE_API_KEY"]) as client:
-    result = client.call(spec, {"prompt": "a red fox"})
+with Client() as client:
+    result = client.call(spec, {"prompt": "a red fox"}, api_key=os.environ["EXAMPLE_API_KEY"])
 ```
 
 ### Setting the variable
@@ -66,8 +66,8 @@ has to exist where your code runs.
 For persistence on macOS and Linux, append the export line to `~/.zshrc` (zsh, the default on macOS) or
 `~/.bashrc` (bash), then open a new shell. `setx` also only affects new windows.
 
-One client is a reusable session. The key given to it is the default; a call can pass its own. A
-missing key raises `ConfigurationError` before any request.
+One client is a reusable session for any number of providers. Every call passes its own key, so a key
+cannot leak from one provider to another. A missing key raises `ConfigurationError` before any request.
 
 ## CLI
 
@@ -75,7 +75,7 @@ missing key raises `ConfigurationError` before any request.
 $env:EXAMPLE_API_KEY = "your-key"
 cloudrelay fal_flux_dev --api-key $env:EXAMPLE_API_KEY --json '{"prompt": "a red fox"}'
 cloudrelay example_image_sync --api-key $env:EXAMPLE_API_KEY --json '{"prompt": "a red fox"}' --raw
-python -m CloudRelay.cli fal_flux_dev --api-key $env:EXAMPLE_API_KEY --json-file payload.json
+python -m cloudrelay.cli fal_flux_dev --api-key $env:EXAMPLE_API_KEY --json-file payload.json
 ```
 
 The CLI prints `endpoint`, `request_id`, and `outputs` as JSON. Add `--raw` to include the validated
@@ -89,20 +89,20 @@ for a catalog and pick a slug. To add a provider, follow
 [docs/adding-endpoints.md](docs/adding-endpoints.md).
 
 ```python
-from CloudRelay import SchemaAPIClient, call, load_endpoint, load_endpoints
+from cloudrelay import Client, call, load_endpoint, load_endpoints
 
 # a reusable session, like requests.Session()
 spec = load_endpoint("endpoints/examples/example_sync.json")
-with SchemaAPIClient(api_key="...") as client:
-    result = client.call(spec, {"prompt": "a red fox"})
+with Client() as client:
+    result = client.call(spec, {"prompt": "a red fox"}, api_key="...")
 
 # one call, like requests.request()
 result = call(spec, {"prompt": "a red fox"}, api_key="...")
 
 # a folder: pick by slug
 specs = load_endpoints("endpoints")
-with SchemaAPIClient(api_key="...") as client:
-    result = client.call(specs["example_image_sync"], {"prompt": "a red fox"})
+with Client() as client:
+    result = client.call(specs["example_image_sync"], {"prompt": "a red fox"}, api_key="...")
 ```
 
 `load_endpoints` reads recursively and accepts a folder or a single file. The session keeps one
@@ -147,7 +147,7 @@ The client never downloads media. `outputs` holds URLs; fetching the bytes is up
 
 ## Logging and progress
 
-The package uses the standard `logging` module under the `CloudRelay` logger and configures no handlers.
+The package uses the standard `logging` module under the `cloudrelay` logger and configures no handlers.
 Set the level in your application:
 
 ```python
@@ -156,7 +156,7 @@ import logging
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
 # or only this package
-logging.getLogger("CloudRelay").setLevel(logging.DEBUG)
+logging.getLogger("cloudrelay").setLevel(logging.DEBUG)
 ```
 
 INFO logs the submission, the start of waiting, and the terminal state. DEBUG adds every poll result and
@@ -170,14 +170,14 @@ poll count, request id, and the endpoint's wait budget. tqdm stays optional and 
 from tqdm import tqdm
 
 spec = load_endpoint("endpoints/examples/example_queue.json")
-with SchemaAPIClient(api_key=key) as client:
+with Client() as client:
     with tqdm(total=spec.execution.max_wait_sec, unit="s", desc="waiting") as bar:
         def report(progress):
             bar.n = min(progress.elapsed_sec, bar.total)
             bar.set_description(f"{progress.state} (poll {progress.polls})")
             bar.refresh()
 
-        result = client.call(spec, payload, on_progress=report)
+        result = client.call(spec, payload, api_key=key, on_progress=report)
 ```
 
 `on_status` still exists for state changes only. The bar above measures elapsed time against
@@ -191,22 +191,24 @@ file form field. Pass the text fields as the payload and the local path as `file
 ```python
 import os
 
-from CloudRelay import SchemaAPIClient, load_endpoint
+from cloudrelay import Client, load_endpoint
 
 key = os.environ["EXAMPLE_API_KEY"]
 
-with SchemaAPIClient(key) as client:
+with Client() as client:
     result = client.call(
         load_endpoint("endpoints/kie/uploads/kie_file_upload.json"),
         {"uploadPath": "images", "fileName": "fox.png"},
+        api_key=key,
         file="fox.png",
     )
 url = result["outputs"]["url"][0]
 
-with SchemaAPIClient(key) as client:
+with Client() as client:
     result = client.call(
         load_endpoint("endpoints/kie/models/kie_bytedance_seedance_2.json"),
         {"input": {"prompt": "a red fox", "image_url": url}},
+        api_key=key,
     )
 ```
 
@@ -222,15 +224,15 @@ Install the checkout into the other project:
 pip install D:\path\to\CloudRelay
 ```
 
-The distribution is called `cloudrelay`, the import package is `CloudRelay`. Endpoint JSON files live in
-the consuming project, not in the wheel:
+The distribution and the import package are both called `cloudrelay`. Endpoint JSON files live in the
+consuming project, not in the wheel:
 
 ```python
-from CloudRelay import SchemaAPIClient, load_endpoint
+from cloudrelay import Client, load_endpoint
 
 spec = load_endpoint("path/to/endpoints/examples/example_sync.json")
-with SchemaAPIClient(api_key="...") as client:
-    result = client.call(spec, {"prompt": "a red fox"})
+with Client() as client:
+    result = client.call(spec, {"prompt": "a red fox"}, api_key="...")
     print(result["request_id"], result["outputs"]["images"])
 ```
 

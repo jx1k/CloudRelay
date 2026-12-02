@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from CloudRelay import SchemaAPIClient
-from CloudRelay.exceptions import ConfigurationError, SpecError
-from CloudRelay.spec import EndpointSpec
+from cloudrelay import Client
+from cloudrelay.exceptions import ConfigurationError, SpecError
+from cloudrelay.spec import EndpointSpec
 from support import FakeSession, make_response
 
 UPLOAD = {
@@ -40,8 +40,7 @@ def sample_file():
 
 
 def make_client(handler):
-    return SchemaAPIClient(
-        "secret",
+    return Client(
         http=FakeSession(handler),
         retry_delay=lambda attempt: 0,
     )
@@ -62,6 +61,7 @@ def test_multipart_call_sends_file_and_text_fields(sample_file):
         result = client.call(
             EndpointSpec.from_dict(UPLOAD),
             {"uploadPath": "images", "fileName": "x.bin"},
+            api_key="secret",
             file=sample_file,
         )
 
@@ -84,7 +84,9 @@ def test_file_field_name_is_configurable(sample_file):
 
     spec = EndpointSpec.from_dict({**UPLOAD, "file_field": "media"})
     with make_client(handler) as client:
-        client.call(spec, {"uploadPath": "images"}, file=sample_file)
+        client.call(
+            spec, {"uploadPath": "images"}, api_key="secret", file=sample_file
+        )
 
     assert b'name="media"' in seen["body"]
 
@@ -95,7 +97,11 @@ def test_multipart_spec_requires_a_file(sample_file):
 
     with make_client(handler) as client:
         with pytest.raises(ConfigurationError, match="file="):
-            client.call(EndpointSpec.from_dict(UPLOAD), {"uploadPath": "images"})
+            client.call(
+                EndpointSpec.from_dict(UPLOAD),
+                {"uploadPath": "images"},
+                api_key="secret",
+            )
 
 
 def test_file_is_rejected_for_json_endpoints(sample_file):
@@ -106,7 +112,9 @@ def test_file_is_rejected_for_json_endpoints(sample_file):
 
     with make_client(handler) as client:
         with pytest.raises(ConfigurationError, match="multipart"):
-            client.call(spec, {"uploadPath": "images"}, file=sample_file)
+            client.call(
+                spec, {"uploadPath": "images"}, api_key="secret", file=sample_file
+            )
 
 
 def test_multipart_requires_sync_execution():

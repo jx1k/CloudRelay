@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from CloudRelay.endpoints import load_endpoints
-from CloudRelay.exceptions import SchemaValidationError, SpecError
-from CloudRelay.spec import EndpointSpec, apply_defaults
+from cloudrelay.endpoints import load_endpoints
+from cloudrelay.exceptions import SchemaValidationError, SpecError
+from cloudrelay.spec import EndpointSpec, apply_defaults
 
 REQUEST_SCHEMA = {
     "type": "object",

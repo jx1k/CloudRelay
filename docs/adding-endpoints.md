@@ -64,10 +64,9 @@ If the docs answer none of these, stop and mark the endpoint unimplemented. Do n
 ## auth
 
 The module never reads environment variables and never stores keys. `auth` declares only the header
-name and prefix. Whoever calls obtains the key and passes it to `SchemaAPIClient(api_key)` as the session
-default, or to a single `call(..., api_key=...)`. A missing key raises `ConfigurationError` before any
-request. `prefix` is concatenated verbatim, so keep the trailing space (`"Key "`, `"Bearer "`) or use
-`""` for a bare token.
+name and prefix. Whoever calls obtains the key and passes it to each `call(..., api_key=...)`. A missing
+key raises `ConfigurationError` before any request. `prefix` is concatenated verbatim, so keep the
+trailing space (`"Key "`, `"Bearer "`) or use `""` for a bare token.
 
 ## execution
 
@@ -192,7 +191,7 @@ Queue with a returned status URL and a separate result GET: same fields, keep `s
 1. Load it, which compiles both schemas:
 
    ```pwsh
-   python -c "from CloudRelay import load_endpoint; print(load_endpoint('endpoints/<provider>/models/<name>.json').url)"
+   python -c "from cloudrelay import load_endpoint; print(load_endpoint('endpoints/<provider>/models/<name>.json').url)"
    ```
 
 2. Check local validation with a dummy key so no request is attempted:

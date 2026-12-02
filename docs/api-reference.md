@@ -3,8 +3,8 @@
 Everything importable from the package:
 
 ```python
-from CloudRelay import (
-    SchemaAPIClient, call, EndpointSpec, Job, JobStatus, Progress,
+from cloudrelay import (
+    Client, call, EndpointSpec, Job, JobStatus, Progress,
     load_endpoint, load_endpoints,
     APIError, CloudRelayError, ConfigurationError, ExtractionError,
     PollingCancelled, QueueTimeout, ResponseValidationError, SchemaValidationError, SpecError,
@@ -18,21 +18,20 @@ call(endpoint, payload, api_key=None, *, file=None, should_cancel=None, on_statu
      on_progress=None, timeout=60.0, max_attempts=4, retry_delay=None, http=None)
 ```
 
-One-shot call. Opens a `SchemaAPIClient`, runs one endpoint, closes it. It takes the same call arguments
-as `SchemaAPIClient.call` plus the client options.
+One-shot call. Opens a `Client`, runs one endpoint, closes it. It takes the same call arguments as
+`Client.call` plus the client options.
 
-## SchemaAPIClient
+## Client
 
 ```python
-SchemaAPIClient(api_key=None, *, timeout=60.0, max_attempts=4, retry_delay=None, http=None)
+Client(*, timeout=60.0, max_attempts=4, retry_delay=None, http=None)
 ```
 
-A reusable HTTP session. Each call names its endpoint. Use it as a context manager; the connection pool
-closes on exit. `api_key` is the default key for calls that do not pass their own.
+A reusable HTTP session. Each call names its endpoint and its `api_key`. Use it as a context manager;
+the connection pool closes on exit.
 
 | Argument | Type | Meaning |
 | --- | --- | --- |
-| `api_key` | `str` or `None` | Default token for the `auth` header. A call can override it. |
 | `timeout` | `float` | Per-request timeout in seconds. |
 | `max_attempts` | `int` | Attempts for retryable failures: 429, 500, 502, 503, 504, timeouts, transport errors. |
 | `retry_delay` | callable attempt number to seconds | Defaults to exponential backoff with jitter, capped at 8s. |
@@ -46,13 +45,14 @@ closes on exit. `api_key` is the default key for calls that do not pass their ow
 | `result(job, status=None)` | result dict | Final GET, or the terminal status payload. |
 | `close()` | `None` | Closes the pool the client created. |
 
-`endpoint` is an `EndpointSpec` or the raw endpoint JSON object. `file` is a local path for a multipart
-endpoint and is rejected for JSON endpoints.
+`endpoint` is an `EndpointSpec` or the raw endpoint JSON object. `api_key` is passed per call, so one
+session can serve several providers without leaking a key across them. `file` is a local path for a
+multipart endpoint and is rejected for JSON endpoints.
 
 GET requests follow redirects. POST requests do not, and any 3xx status raises `APIError` so a
 redirected submit fails loudly instead of turning into a GET.
 
-Logs go to the `CloudRelay` logger (`CloudRelay.client`) at INFO for submission, waiting, and terminal
+Logs go to the `cloudrelay` logger (`cloudrelay.client`) at INFO for submission, waiting, and terminal
 states, at DEBUG for polls and requests, and at WARNING for retries. The package installs no handlers.
 
 The result dict has four keys:

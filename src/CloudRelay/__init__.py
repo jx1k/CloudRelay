@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .client import Job, JobStatus, Progress, SchemaAPIClient, call
+from .client import Client, Job, JobStatus, Progress, call
 from .endpoints import load_endpoint, load_endpoints
 from .exceptions import (
     APIError,
@@ -19,6 +19,7 @@ from .spec import EndpointSpec
 
 __all__ = [
     "APIError",
+    "Client",
     "CloudRelayError",
     "ConfigurationError",
     "EndpointSpec",
@@ -29,7 +30,6 @@ __all__ = [
     "Progress",
     "QueueTimeout",
     "ResponseValidationError",
-    "SchemaAPIClient",
     "SchemaValidationError",
     "SpecError",
     "call",

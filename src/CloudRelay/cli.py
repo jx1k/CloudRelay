@@ -1,4 +1,4 @@
-"""Manual runner: python -m CloudRelay.cli <endpoint> --json '{...}'."""
+"""Manual runner: python -m cloudrelay.cli <endpoint> --json '{...}'."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ SHOWN_KEYS = ("endpoint", "request_id", "outputs")
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="CloudRelay.cli",
+        prog="cloudrelay.cli",
         description="Call a declared cloud media endpoint and print its resolved asset URLs.",
     )
     parser.add_argument("endpoint", help="endpoint name from the specs directory")
