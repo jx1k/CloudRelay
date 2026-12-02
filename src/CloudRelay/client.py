@@ -6,7 +6,7 @@ import json
 import logging
 import random
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping
 from urllib.parse import quote
@@ -36,14 +36,22 @@ def _snippet(text: str | None) -> str:
     return (text or "")[:1000]
 
 
+def _as_spec(endpoint: EndpointSpec | Mapping[str, Any]) -> EndpointSpec:
+    if isinstance(endpoint, EndpointSpec):
+        return endpoint
+    return EndpointSpec.from_dict(endpoint, source="<spec>")
+
+
 @dataclass(frozen=True)
 class Job:
     """A submitted task. Pass it to status() to poll and to result() when it finishes."""
 
+    spec: EndpointSpec
     request_id: str | None
     status_url: str | None
     response_url: str | None
     submitted: Any
+    api_key: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -69,11 +77,10 @@ class Progress:
 
 
 class SchemaAPIClient:
-    """Executes one endpoint. call() blocks; submit(), status(), and result() expose the steps."""
+    """A reusable HTTP session. Each call names its endpoint; api_key is the default key."""
 
     def __init__(
         self,
-        spec: EndpointSpec | Mapping[str, Any],
         api_key: str | None = None,
         *,
         timeout: float = 60.0,
@@ -81,10 +88,7 @@ class SchemaAPIClient:
         retry_delay: Callable[[int], float] | None = None,
         http: requests.Session | None = None,
     ) -> None:
-        """spec: an EndpointSpec or the raw endpoint JSON object."""
-        self._spec = (
-            spec if isinstance(spec, EndpointSpec) else EndpointSpec.from_dict(spec, source="<spec>")
-        )
+        """api_key: default key for calls that do not pass their own."""
         self._api_key = api_key
         self._timeout = timeout
         self._http = http if http is not None else requests.Session()
@@ -104,7 +108,9 @@ class SchemaAPIClient:
 
     def call(
         self,
+        endpoint: EndpointSpec | Mapping[str, Any],
         payload: Mapping[str, Any],
+        api_key: str | None = None,
         file: str | Path | None = None,
         should_cancel: Callable[[], bool] | None = None,
         on_status: Callable[[Any], None] | None = None,
@@ -116,10 +122,10 @@ class SchemaAPIClient:
         when the polling loop belongs to the caller. on_status fires on state changes;
         on_progress fires on every poll with elapsed time and poll count.
         """
-        job = self.submit(payload, file)
-        spec = self._spec
+        job = self.submit(endpoint, payload, api_key, file)
+        spec = job.spec
         if spec.execution.mode == "sync":
-            result = self._result(None, spec.validate_response(job.submitted))
+            result = self._result(spec, None, spec.validate_response(job.submitted))
             logger.info("%s: request completed", spec.name)
             return result
 
@@ -185,12 +191,18 @@ class SchemaAPIClient:
 
         return self.result(job, status)
 
-    def submit(self, payload: Mapping[str, Any], file: str | Path | None = None) -> Job:
+    def submit(
+        self,
+        endpoint: EndpointSpec | Mapping[str, Any],
+        payload: Mapping[str, Any],
+        api_key: str | None = None,
+        file: str | Path | None = None,
+    ) -> Job:
         """Send one request and return the job handle. No polling, no waiting.
 
         file is the local path for a multipart endpoint. It is rejected for JSON endpoints.
         """
-        spec = self._spec
+        spec = _as_spec(endpoint)
         file_path: Path | None = None
         if spec.request_encoding == "multipart":
             if file is None:
@@ -206,26 +218,28 @@ class SchemaAPIClient:
             self._send(
                 spec.method,
                 spec.url,
-                headers=self._auth_headers(),
+                headers=self._auth_headers(spec, api_key),
                 body=body,
                 file_path=file_path,
+                file_field=spec.file_field,
             )
         )
-        job = self._job(submitted)
+        job = self._job(spec, submitted, api_key)
         if job.request_id:
             logger.info("%s: submitted task %s", spec.name, job.request_id)
         return job
 
     def status(self, job: Job) -> JobStatus:
         """Check the job once and report its current state."""
-        execution = self._spec.execution
+        spec = job.spec
+        execution = spec.execution
         if not job.status_url:
-            raise ConfigurationError(f"{self._spec.name}: this job has no status URL")
+            raise ConfigurationError(f"{spec.name}: this job has no status URL")
         data = self._json(
             self._send(
                 "GET",
                 job.status_url,
-                headers=self._auth_headers(),
+                headers=self._auth_headers(spec, job.api_key),
                 request_id=job.request_id,
             ),
             job.request_id,
@@ -233,7 +247,7 @@ class SchemaAPIClient:
         state = dig(data, execution.status_field)
         if state is None:
             raise APIError(
-                f"{self._spec.name}: status response has no value at {execution.status_field!r}",
+                f"{spec.name}: status response has no value at {execution.status_field!r}",
                 body=_snippet(json.dumps(data, default=str)),
                 request_id=job.request_id,
             )
@@ -249,39 +263,41 @@ class SchemaAPIClient:
 
         status is required when the spec takes its result from the final status response.
         """
-        execution = self._spec.execution
+        spec = job.spec
+        execution = spec.execution
         if execution.response_source == "status":
             if status is None:
                 raise ConfigurationError(
-                    f"{self._spec.name}: pass the final status to result() for "
+                    f"{spec.name}: pass the final status to result() for "
                     "response_source 'status'"
                 )
             final = status.raw
         else:
             if not job.response_url:
-                raise ConfigurationError(f"{self._spec.name}: this job has no response URL")
+                raise ConfigurationError(f"{spec.name}: this job has no response URL")
             final = self._json(
                 self._send(
                     "GET",
                     job.response_url,
-                    headers=self._auth_headers(),
+                    headers=self._auth_headers(spec, job.api_key),
                     request_id=job.request_id,
                 ),
                 job.request_id,
             )
-        return self._result(job.request_id, self._spec.validate_response(final))
+        return self._result(spec, job.request_id, spec.validate_response(final))
 
-    def _job(self, submitted: Any) -> Job:
-        spec = self._spec
+    def _job(self, spec: EndpointSpec, submitted: Any, api_key: str | None) -> Job:
         execution = spec.execution
         request_id = dig(submitted, execution.request_id_path)
         request_id = None if request_id is None else str(request_id)
         if execution.mode == "sync":
             return Job(
+                spec=spec,
                 request_id=None,
                 status_url=None,
                 response_url=None,
                 submitted=submitted,
+                api_key=api_key,
             )
 
         status_url = dig(submitted, execution.status_url_path)
@@ -306,20 +322,22 @@ class SchemaAPIClient:
             else None
         )
         return Job(
+            spec=spec,
             request_id=request_id,
             status_url=status_url,
             response_url=response_url,
             submitted=submitted,
+            api_key=api_key,
         )
 
-    def _auth_headers(self) -> dict[str, str]:
-        spec = self._spec
+    def _auth_headers(self, spec: EndpointSpec, api_key: str | None) -> dict[str, str]:
         if spec.auth is None:
             return {}
-        key = (self._api_key or "").strip()
+        key = (api_key if api_key is not None else self._api_key) or ""
+        key = key.strip()
         if not key:
             raise ConfigurationError(
-                f"{spec.name}: pass api_key= to SchemaAPIClient for an endpoint that needs auth"
+                f"{spec.name}: pass api_key= when calling an endpoint that needs auth"
             )
         return {spec.auth.header: f"{spec.auth.prefix}{key}"}
 
@@ -332,13 +350,14 @@ class SchemaAPIClient:
         body: Any = None,
         request_id: str | None = None,
         file_path: Path | None = None,
+        file_field: str = "file",
     ) -> requests.Response:
         attempt = 0
         while True:
             attempt += 1
             try:
                 response = self._attempt(
-                    method, url, headers, body, request_id, file_path, self._spec.file_field
+                    method, url, headers, body, request_id, file_path, file_field
                 )
             except (requests.Timeout, requests.ConnectionError) as error:
                 if attempt >= self._max_attempts:
@@ -430,13 +449,45 @@ class SchemaAPIClient:
                 request_id=request_id,
             ) from error
 
-    def _result(self, request_id: str | None, raw: Any) -> dict[str, Any]:
+    def _result(self, spec: EndpointSpec, request_id: str | None, raw: Any) -> dict[str, Any]:
         return {
-            "endpoint": self._spec.name,
+            "endpoint": spec.name,
             "request_id": request_id,
-            "outputs": extract_outputs(self._spec.outputs, raw),
+            "outputs": extract_outputs(spec.outputs, raw),
             "raw": raw,
         }
+
+
+def call(
+    endpoint: EndpointSpec | Mapping[str, Any],
+    payload: Mapping[str, Any],
+    api_key: str | None = None,
+    *,
+    file: str | Path | None = None,
+    should_cancel: Callable[[], bool] | None = None,
+    on_status: Callable[[Any], None] | None = None,
+    on_progress: Callable[["Progress"], None] | None = None,
+    timeout: float = 60.0,
+    max_attempts: int = 4,
+    retry_delay: Callable[[int], float] | None = None,
+    http: requests.Session | None = None,
+) -> dict[str, Any]:
+    """One-shot call: opens a session, runs the endpoint, closes the session."""
+    with SchemaAPIClient(
+        timeout=timeout,
+        max_attempts=max_attempts,
+        retry_delay=retry_delay,
+        http=http,
+    ) as client:
+        return client.call(
+            endpoint,
+            payload,
+            api_key,
+            file,
+            should_cancel,
+            on_status,
+            on_progress,
+        )
 
 
 def _required_url(

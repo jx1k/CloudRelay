@@ -64,9 +64,10 @@ If the docs answer none of these, stop and mark the endpoint unimplemented. Do n
 ## auth
 
 The module never reads environment variables and never stores keys. `auth` declares only the header
-name and prefix. Whoever calls the client obtains the key and passes it to
-`SchemaAPIClient(spec, api_key)`. A missing key raises `ConfigurationError` before any request. `prefix` is concatenated verbatim, so keep the
-trailing space (`"Key "`, `"Bearer "`) or use `""` for a bare token.
+name and prefix. Whoever calls obtains the key and passes it to `SchemaAPIClient(api_key)` as the session
+default, or to a single `call(..., api_key=...)`. A missing key raises `ConfigurationError` before any
+request. `prefix` is concatenated verbatim, so keep the trailing space (`"Key "`, `"Bearer "`) or use
+`""` for a bare token.
 
 ## execution
 

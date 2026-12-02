@@ -39,9 +39,8 @@ def sample_file():
         path.unlink(missing_ok=True)
 
 
-def make_client(handler, spec):
+def make_client(handler):
     return SchemaAPIClient(
-        spec,
         "secret",
         http=FakeSession(handler),
         retry_delay=lambda attempt: 0,
@@ -59,8 +58,12 @@ def test_multipart_call_sends_file_and_text_fields(sample_file):
             200, json_body={"data": {"downloadUrl": "https://cdn.test/f.bin"}}
         )
 
-    with make_client(handler, EndpointSpec.from_dict(UPLOAD)) as client:
-        result = client.call({"uploadPath": "images", "fileName": "x.bin"}, file=sample_file)
+    with make_client(handler) as client:
+        result = client.call(
+            EndpointSpec.from_dict(UPLOAD),
+            {"uploadPath": "images", "fileName": "x.bin"},
+            file=sample_file,
+        )
 
     assert seen["auth"] == "Bearer secret"
     assert seen["type"].startswith("multipart/form-data; boundary=")
@@ -80,8 +83,8 @@ def test_file_field_name_is_configurable(sample_file):
         )
 
     spec = EndpointSpec.from_dict({**UPLOAD, "file_field": "media"})
-    with make_client(handler, spec) as client:
-        client.call({"uploadPath": "images"}, file=sample_file)
+    with make_client(handler) as client:
+        client.call(spec, {"uploadPath": "images"}, file=sample_file)
 
     assert b'name="media"' in seen["body"]
 
@@ -90,9 +93,9 @@ def test_multipart_spec_requires_a_file(sample_file):
     def handler(request):
         raise AssertionError("no request should be sent")
 
-    with make_client(handler, EndpointSpec.from_dict(UPLOAD)) as client:
+    with make_client(handler) as client:
         with pytest.raises(ConfigurationError, match="file="):
-            client.call({"uploadPath": "images"})
+            client.call(EndpointSpec.from_dict(UPLOAD), {"uploadPath": "images"})
 
 
 def test_file_is_rejected_for_json_endpoints(sample_file):
@@ -101,9 +104,9 @@ def test_file_is_rejected_for_json_endpoints(sample_file):
     def handler(request):
         raise AssertionError("no request should be sent")
 
-    with make_client(handler, spec) as client:
+    with make_client(handler) as client:
         with pytest.raises(ConfigurationError, match="multipart"):
-            client.call({"uploadPath": "images"}, file=sample_file)
+            client.call(spec, {"uploadPath": "images"}, file=sample_file)
 
 
 def test_multipart_requires_sync_execution():

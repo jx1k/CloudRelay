@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-from .client import SchemaAPIClient
+from .client import call
 from .endpoints import load_endpoints
 from .exceptions import CloudRelayError, ConfigurationError
 
@@ -54,8 +54,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if spec is None:
             known = ", ".join(sorted(specs)) or "none"
             raise ConfigurationError(f"unknown endpoint {args.endpoint!r} (known: {known})")
-        with SchemaAPIClient(spec, args.api_key) as client:
-            result = client.call(payload)
+        result = call(spec, payload, api_key=args.api_key)
     except CloudRelayError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

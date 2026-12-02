@@ -4,25 +4,35 @@ Everything importable from the package:
 
 ```python
 from CloudRelay import (
-    SchemaAPIClient, EndpointSpec, Job, JobStatus, Progress,
+    SchemaAPIClient, call, EndpointSpec, Job, JobStatus, Progress,
     load_endpoint, load_endpoints,
     APIError, CloudRelayError, ConfigurationError, ExtractionError,
     PollingCancelled, QueueTimeout, ResponseValidationError, SchemaValidationError, SpecError,
 )
 ```
 
+## call
+
+```python
+call(endpoint, payload, api_key=None, *, file=None, should_cancel=None, on_status=None,
+     on_progress=None, timeout=60.0, max_attempts=4, retry_delay=None, http=None)
+```
+
+One-shot call. Opens a `SchemaAPIClient`, runs one endpoint, closes it. It takes the same call arguments
+as `SchemaAPIClient.call` plus the client options.
+
 ## SchemaAPIClient
 
 ```python
-SchemaAPIClient(spec, api_key=None, *, timeout=60.0, max_attempts=4, retry_delay=None, http=None)
+SchemaAPIClient(api_key=None, *, timeout=60.0, max_attempts=4, retry_delay=None, http=None)
 ```
 
-Executes exactly one endpoint. Use it as a context manager; the HTTP connection pool closes on exit.
+A reusable HTTP session. Each call names its endpoint. Use it as a context manager; the connection pool
+closes on exit. `api_key` is the default key for calls that do not pass their own.
 
 | Argument | Type | Meaning |
 | --- | --- | --- |
-| `spec` | `EndpointSpec` or `dict` | Parsed spec, or the raw endpoint JSON object. |
-| `api_key` | `str` or `None` | Token for the `auth` header. Not needed for public endpoints. |
+| `api_key` | `str` or `None` | Default token for the `auth` header. A call can override it. |
 | `timeout` | `float` | Per-request timeout in seconds. |
 | `max_attempts` | `int` | Attempts for retryable failures: 429, 500, 502, 503, 504, timeouts, transport errors. |
 | `retry_delay` | callable attempt number to seconds | Defaults to exponential backoff with jitter, capped at 8s. |
@@ -30,13 +40,14 @@ Executes exactly one endpoint. Use it as a context manager; the HTTP connection 
 
 | Method | Returns | HTTP calls |
 | --- | --- | --- |
-| `call(payload, file=None, should_cancel=None, on_status=None, on_progress=None)` | result dict | Submit, then poll until a terminal state. Blocks. |
-| `submit(payload, file=None)` | `Job` | One POST. No waiting. |
+| `call(endpoint, payload, api_key=None, file=None, should_cancel=None, on_status=None, on_progress=None)` | result dict | Submit, then poll until a terminal state. Blocks. |
+| `submit(endpoint, payload, api_key=None, file=None)` | `Job` | One POST. No waiting. |
 | `status(job)` | `JobStatus` | One GET. |
 | `result(job, status=None)` | result dict | Final GET, or the terminal status payload. |
 | `close()` | `None` | Closes the pool the client created. |
 
-`file` is a local path for a multipart endpoint and is rejected for JSON endpoints.
+`endpoint` is an `EndpointSpec` or the raw endpoint JSON object. `file` is a local path for a multipart
+endpoint and is rejected for JSON endpoints.
 
 GET requests follow redirects. POST requests do not, and any 3xx status raises `APIError` so a
 redirected submit fails loudly instead of turning into a GET.
@@ -67,10 +78,12 @@ Returned by `submit()`. Pass it to `status()` and `result()`.
 
 | Field | Meaning |
 | --- | --- |
+| `spec` | The endpoint this job belongs to. |
 | `request_id` | Remote job id from `request_id_path`, or `None`. |
 | `status_url` | Status endpoint, from `status_url_path` or `status_url_template`. |
 | `response_url` | Result endpoint, or `None` when `response_source` is `status`. |
 | `submitted` | Raw JSON returned by the submit call. |
+| `api_key` | Key used for the submit, reused by `status()` and `result()`. Hidden from `repr`. |
 
 ## JobStatus
 

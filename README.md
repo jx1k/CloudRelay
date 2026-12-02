@@ -39,7 +39,7 @@ For development, install the test tools with `pip install -e ".[dev]"` or
 
 The module never reads environment variables, and no key is stored in an endpoint file. `auth` only
 declares how the header is built: `header` and `prefix`. The caller decides where the key comes from
-and passes the value when constructing the client:
+and passes the value to the client or to one call:
 
 ```python
 import os
@@ -47,8 +47,8 @@ import os
 from CloudRelay import SchemaAPIClient, load_endpoint
 
 spec = load_endpoint("endpoints/examples/example_sync.json")
-with SchemaAPIClient(spec, os.environ["EXAMPLE_API_KEY"]) as client:
-    result = client.call({"prompt": "a red fox"})
+with SchemaAPIClient(os.environ["EXAMPLE_API_KEY"]) as client:
+    result = client.call(spec, {"prompt": "a red fox"})
 ```
 
 ### Setting the variable
@@ -66,8 +66,8 @@ has to exist where your code runs.
 For persistence on macOS and Linux, append the export line to `~/.zshrc` (zsh, the default on macOS) or
 `~/.bashrc` (bash), then open a new shell. `setx` also only affects new windows.
 
-One client handles one endpoint and one key. A missing key raises `ConfigurationError` before any
-request.
+One client is a reusable session. The key given to it is the default; a call can pass its own. A
+missing key raises `ConfigurationError` before any request.
 
 ## CLI
 
@@ -79,38 +79,41 @@ python -m CloudRelay.cli fal_flux_dev --api-key $env:EXAMPLE_API_KEY --json-file
 ```
 
 The CLI prints `endpoint`, `request_id`, and `outputs` as JSON. Add `--raw` to include the validated
-provider response. It loads the spec folder or file, picks the requested endpoint, and builds one
-client for it.
+provider response. It loads the spec folder or file, picks the requested endpoint, and makes one call.
 
 ## Endpoint files
 
 Loading is separate from the HTTP client. `load_endpoints` reads specs and returns a name to
-`EndpointSpec` mapping; a client executes exactly one spec. Load one file for a single endpoint, or a
-folder for a catalog and pick a slug. To add a provider, follow
+`EndpointSpec` mapping; pass one of them to each call. Load one file for a single endpoint, or a folder
+for a catalog and pick a slug. To add a provider, follow
 [docs/adding-endpoints.md](docs/adding-endpoints.md).
 
 ```python
-from CloudRelay import SchemaAPIClient, load_endpoint, load_endpoints
+from CloudRelay import SchemaAPIClient, call, load_endpoint, load_endpoints
 
-# one endpoint file
+# a reusable session, like requests.Session()
 spec = load_endpoint("endpoints/examples/example_sync.json")
-with SchemaAPIClient(spec, api_key="...") as client:
-    result = client.call({"prompt": "a red fox"})
+with SchemaAPIClient(api_key="...") as client:
+    result = client.call(spec, {"prompt": "a red fox"})
 
-# a folder: pick by slug, then build the client
+# one call, like requests.request()
+result = call(spec, {"prompt": "a red fox"}, api_key="...")
+
+# a folder: pick by slug
 specs = load_endpoints("endpoints")
-with SchemaAPIClient(specs["example_image_sync"], api_key="...") as client:
-    result = client.call({"prompt": "a red fox"})
+with SchemaAPIClient(api_key="...") as client:
+    result = client.call(specs["example_image_sync"], {"prompt": "a red fox"})
 ```
 
-`load_endpoints` reads recursively and accepts a folder or a single file. One client per endpoint, no
-registry. The engine has no provider-specific code, so a spec can target any JSON API; the `provider`
-key is only a label. Keep the files you need and delete the rest.
+`load_endpoints` reads recursively and accepts a folder or a single file. The session keeps one
+connection pool across endpoints; `call()` opens and closes a pool per call. The engine has no
+provider-specific code, so a spec can target any JSON API; the `provider` key is only a label. Keep the
+files you need and delete the rest.
 
 Required keys: `name`, `base_url`, `path`, `outputs`, `request_schema`. Optional: `provider`, `method`
 (defaults to `POST`), `auth`, `execution` (defaults to `{"mode": "sync"}`), `response_schema`.
 
-- `auth`: `header`, `prefix`. The key value is passed when the client is constructed.
+- `auth`: `header`, `prefix`. The key value is passed to the client or to one call.
 - `execution.mode`: `sync` or `queue`. Queue mode needs `poll_interval_sec`, `max_wait_sec`, and the
   `status_url_path`, `response_url_path`, `request_id_path`, `status_field`, `completed_values`,
   `failed_values` fields. Optional: `status_url_template` (built from `{request_id}` when the submit
@@ -125,7 +128,7 @@ Required keys: `name`, `base_url`, `path`, `outputs`, `request_schema`. Optional
 Queue endpoints split into three calls, so the waiting loop stays in your code:
 
 ```python
-job = client.submit(payload)  # one POST, returns a Job
+job = client.submit(spec, payload)  # one POST, returns a Job
 while True:
     status = client.status(job)  # one GET
     if status.done:
@@ -167,14 +170,14 @@ poll count, request id, and the endpoint's wait budget. tqdm stays optional and 
 from tqdm import tqdm
 
 spec = load_endpoint("endpoints/examples/example_queue.json")
-with SchemaAPIClient(spec, key) as client:
+with SchemaAPIClient(api_key=key) as client:
     with tqdm(total=spec.execution.max_wait_sec, unit="s", desc="waiting") as bar:
         def report(progress):
             bar.n = min(progress.elapsed_sec, bar.total)
             bar.set_description(f"{progress.state} (poll {progress.polls})")
             bar.refresh()
 
-        result = client.call(payload, on_progress=report)
+        result = client.call(spec, payload, on_progress=report)
 ```
 
 `on_status` still exists for state changes only. The bar above measures elapsed time against
@@ -192,12 +195,19 @@ from CloudRelay import SchemaAPIClient, load_endpoint
 
 key = os.environ["EXAMPLE_API_KEY"]
 
-with SchemaAPIClient(load_endpoint("endpoints/kie/uploads/kie_file_upload.json"), key) as uploader:
-    result = uploader.call({"uploadPath": "images", "fileName": "fox.png"}, file="fox.png")
+with SchemaAPIClient(key) as client:
+    result = client.call(
+        load_endpoint("endpoints/kie/uploads/kie_file_upload.json"),
+        {"uploadPath": "images", "fileName": "fox.png"},
+        file="fox.png",
+    )
 url = result["outputs"]["url"][0]
 
-with SchemaAPIClient(load_endpoint("endpoints/kie/models/kie_bytedance_seedance_2.json"), key) as client:
-    result = client.call({"input": {"prompt": "a red fox", "image_url": url}})
+with SchemaAPIClient(key) as client:
+    result = client.call(
+        load_endpoint("endpoints/kie/models/kie_bytedance_seedance_2.json"),
+        {"input": {"prompt": "a red fox", "image_url": url}},
+    )
 ```
 
 The MIME type is guessed from the filename. Multipart specs must use `"mode": "sync"`, and the
@@ -219,8 +229,8 @@ the consuming project, not in the wheel:
 from CloudRelay import SchemaAPIClient, load_endpoint
 
 spec = load_endpoint("path/to/endpoints/examples/example_sync.json")
-with SchemaAPIClient(spec, api_key="...") as client:
-    result = client.call({"prompt": "a red fox"})
+with SchemaAPIClient(api_key="...") as client:
+    result = client.call(spec, {"prompt": "a red fox"})
     print(result["request_id"], result["outputs"]["images"])
 ```
 
