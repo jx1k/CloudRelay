@@ -202,7 +202,7 @@ Queue with a returned status URL and a separate result GET: same fields, keep `s
 
    Expect a schema error such as `'input' is a required property`, not a network error.
 
-3. Exercise polling offline with `httpx.MockTransport`, or add a test. Assert the request sequence
+3. Exercise polling offline with a fake `requests.Session`, or add a test. Assert the request sequence
    (POST, status GET, result GET) and the extracted outputs. Run `pytest`.
 
 4. With a real key, run one small job with `--raw` and confirm the result paths before trusting a

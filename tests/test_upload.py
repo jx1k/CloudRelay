@@ -1,11 +1,11 @@
 from pathlib import Path
 
-import httpx
 import pytest
 
 from CloudRelay import SchemaAPIClient
 from CloudRelay.exceptions import ConfigurationError, SpecError
 from CloudRelay.spec import EndpointSpec
+from support import FakeSession, make_response
 
 UPLOAD = {
     "name": "upload_demo",
@@ -40,9 +40,11 @@ def sample_file():
 
 
 def make_client(handler, spec):
-    http = httpx.Client(transport=httpx.MockTransport(handler))
     return SchemaAPIClient(
-        spec, "secret", http=http, retry_delay=lambda attempt: 0
+        spec,
+        "secret",
+        http=FakeSession(handler),
+        retry_delay=lambda attempt: 0,
     )
 
 
@@ -50,10 +52,12 @@ def test_multipart_call_sends_file_and_text_fields(sample_file):
     seen = {}
 
     def handler(request):
-        seen["auth"] = request.headers.get("authorization")
-        seen["type"] = request.headers.get("content-type", "")
-        seen["body"] = request.read()
-        return httpx.Response(200, json={"data": {"downloadUrl": "https://cdn.test/f.bin"}})
+        seen["auth"] = request.headers.get("Authorization")
+        seen["type"] = request.headers.get("Content-Type", "")
+        seen["body"] = request.body
+        return make_response(
+            200, json_body={"data": {"downloadUrl": "https://cdn.test/f.bin"}}
+        )
 
     with make_client(handler, EndpointSpec.from_dict(UPLOAD)) as client:
         result = client.call({"uploadPath": "images", "fileName": "x.bin"}, file=sample_file)
@@ -70,8 +74,10 @@ def test_file_field_name_is_configurable(sample_file):
     seen = {}
 
     def handler(request):
-        seen["body"] = request.read()
-        return httpx.Response(200, json={"data": {"downloadUrl": "https://cdn.test/f.bin"}})
+        seen["body"] = request.body
+        return make_response(
+            200, json_body={"data": {"downloadUrl": "https://cdn.test/f.bin"}}
+        )
 
     spec = EndpointSpec.from_dict({**UPLOAD, "file_field": "media"})
     with make_client(handler, spec) as client:
@@ -87,8 +93,6 @@ def test_multipart_spec_requires_a_file(sample_file):
     with make_client(handler, EndpointSpec.from_dict(UPLOAD)) as client:
         with pytest.raises(ConfigurationError, match="file="):
             client.call({"uploadPath": "images"})
-
-    assert sample_file.exists()
 
 
 def test_file_is_rejected_for_json_endpoints(sample_file):

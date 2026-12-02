@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Callable, Mapping
 from urllib.parse import quote
 
-import httpx
+import requests
 
 from .exceptions import (
     APIError,
@@ -79,14 +79,15 @@ class SchemaAPIClient:
         timeout: float = 60.0,
         max_attempts: int = 4,
         retry_delay: Callable[[int], float] | None = None,
-        http: httpx.Client | None = None,
+        http: requests.Session | None = None,
     ) -> None:
         """spec: an EndpointSpec or the raw endpoint JSON object."""
         self._spec = (
             spec if isinstance(spec, EndpointSpec) else EndpointSpec.from_dict(spec, source="<spec>")
         )
         self._api_key = api_key
-        self._http = http if http is not None else httpx.Client(timeout=timeout)
+        self._timeout = timeout
+        self._http = http if http is not None else requests.Session()
         self._owns_http = http is None
         self._max_attempts = max_attempts
         self._retry_delay = retry_delay if retry_delay is not None else _default_delay
@@ -331,7 +332,7 @@ class SchemaAPIClient:
         body: Any = None,
         request_id: str | None = None,
         file_path: Path | None = None,
-    ) -> httpx.Response:
+    ) -> requests.Response:
         attempt = 0
         while True:
             attempt += 1
@@ -339,7 +340,7 @@ class SchemaAPIClient:
                 response = self._attempt(
                     method, url, headers, body, request_id, file_path, self._spec.file_field
                 )
-            except (httpx.TimeoutException, httpx.TransportError) as error:
+            except (requests.Timeout, requests.ConnectionError) as error:
                 if attempt >= self._max_attempts:
                     raise APIError(
                         f"{method} {url} failed after {self._max_attempts} attempts: {error}",
@@ -351,7 +352,7 @@ class SchemaAPIClient:
                 )
                 time.sleep(delay)
                 continue
-            except httpx.HTTPError as error:
+            except requests.RequestException as error:
                 raise APIError(
                     f"{method} {url} failed: {error}", request_id=request_id
                 ) from error
@@ -375,7 +376,7 @@ class SchemaAPIClient:
                     body=_snippet(response.text),
                     request_id=request_id,
                 )
-            if response.status_code >= 400:
+            if response.status_code >= 300:
                 raise APIError(
                     f"{method} {url} returned HTTP {response.status_code}",
                     status=response.status_code,
@@ -393,10 +394,19 @@ class SchemaAPIClient:
         request_id: str | None,
         file_path: Path | None,
         file_field: str,
-    ) -> httpx.Response:
+    ) -> requests.Response:
         logger.debug("%s %s", method, url)
+        # GET follows redirects; POST does not, so a redirected submit fails loudly.
+        allow_redirects = method.upper() == "GET"
         if file_path is None:
-            return self._http.request(method, url, headers=dict(headers), json=body)
+            return self._http.request(
+                method,
+                url,
+                headers=dict(headers),
+                json=body,
+                timeout=self._timeout,
+                allow_redirects=allow_redirects,
+            )
         # Reopen per attempt so a retry sends the whole file again.
         with file_path.open("rb") as handle:
             return self._http.request(
@@ -405,9 +415,11 @@ class SchemaAPIClient:
                 headers=dict(headers),
                 data=body,
                 files={file_field: (file_path.name, handle)},
+                timeout=self._timeout,
+                allow_redirects=allow_redirects,
             )
 
-    def _json(self, response: httpx.Response, request_id: str | None = None) -> Any:
+    def _json(self, response: requests.Response, request_id: str | None = None) -> Any:
         try:
             return response.json()
         except ValueError as error:

@@ -26,7 +26,7 @@ Executes exactly one endpoint. Use it as a context manager; the HTTP connection 
 | `timeout` | `float` | Per-request timeout in seconds. |
 | `max_attempts` | `int` | Attempts for retryable failures: 429, 500, 502, 503, 504, timeouts, transport errors. |
 | `retry_delay` | callable attempt number to seconds | Defaults to exponential backoff with jitter, capped at 8s. |
-| `http` | `httpx.Client` or `None` | Inject a client for tests or a shared pool. Injected clients are not closed. |
+| `http` | `requests.Session` or `None` | Inject a session for tests or a shared connection pool. Injected sessions are not closed. |
 
 | Method | Returns | HTTP calls |
 | --- | --- | --- |
@@ -37,6 +37,9 @@ Executes exactly one endpoint. Use it as a context manager; the HTTP connection 
 | `close()` | `None` | Closes the pool the client created. |
 
 `file` is a local path for a multipart endpoint and is rejected for JSON endpoints.
+
+GET requests follow redirects. POST requests do not, and any 3xx status raises `APIError` so a
+redirected submit fails loudly instead of turning into a GET.
 
 Logs go to the `CloudRelay` logger (`CloudRelay.client`) at INFO for submission, waiting, and terminal
 states, at DEBUG for polls and requests, and at WARNING for retries. The package installs no handlers.

@@ -1,10 +1,9 @@
 import copy
-import json
 import logging
 from pathlib import Path
 
-import httpx
 import pytest
+import requests
 
 from CloudRelay.client import SchemaAPIClient
 from CloudRelay.endpoints import load_endpoint
@@ -16,6 +15,7 @@ from CloudRelay.exceptions import (
     ResponseValidationError,
 )
 from CloudRelay.spec import EndpointSpec
+from support import FakeSession, json_body, make_response, path_of, query_of
 
 REQUEST_SCHEMA = {
     "type": "object",
@@ -115,9 +115,12 @@ def make_spec(data, **overrides):
 
 
 def make_client(handler, spec, api_key="k", **kwargs):
-    http = httpx.Client(transport=httpx.MockTransport(handler))
     return SchemaAPIClient(
-        spec, api_key, http=http, retry_delay=lambda attempt: 0, **kwargs
+        spec,
+        api_key,
+        http=FakeSession(handler),
+        retry_delay=lambda attempt: 0,
+        **kwargs,
     )
 
 
@@ -134,10 +137,10 @@ def test_sync_call_sends_defaults_and_returns_extracted_urls():
 
     def handler(request):
         seen["auth"] = request.headers.get("Authorization")
-        seen["payload"] = json.loads(request.content)
-        return httpx.Response(
+        seen["payload"] = json_body(request)
+        return make_response(
             200,
-            json={
+            json_body={
                 "images": [
                     {"url": "https://cdn.test/a.png"},
                     {"url": "https://cdn.test/b.png"},
@@ -161,11 +164,12 @@ def test_sync_call_sends_defaults_and_returns_extracted_urls():
 
 def test_client_accepts_raw_endpoint_json():
     def handler(request):
-        return httpx.Response(200, json={"images": [{"url": "https://cdn.test/one.png"}]})
+        return make_response(
+            200, json_body={"images": [{"url": "https://cdn.test/one.png"}]}
+        )
 
-    http = httpx.Client(transport=httpx.MockTransport(handler))
     with SchemaAPIClient(
-        SYNC, "k", http=http, retry_delay=lambda attempt: 0
+        SYNC, "k", http=FakeSession(handler), retry_delay=lambda attempt: 0
     ) as client:
         result = client.call({"prompt": "a cat"})
 
@@ -178,11 +182,12 @@ def test_client_calls_a_spec_loaded_from_a_file():
     )
 
     def handler(request):
-        return httpx.Response(200, json={"data": [{"url": "https://cdn.test/one.png"}]})
+        return make_response(
+            200, json_body={"data": [{"url": "https://cdn.test/one.png"}]}
+        )
 
-    http = httpx.Client(transport=httpx.MockTransport(handler))
     with SchemaAPIClient(
-        spec, "k", http=http, retry_delay=lambda attempt: 0
+        spec, "k", http=FakeSession(handler), retry_delay=lambda attempt: 0
     ) as client:
         result = client.call({"prompt": "a cat"})
 
@@ -194,7 +199,7 @@ def test_missing_api_key_fails_before_any_request():
 
     def handler(request):
         calls.append(request)
-        return httpx.Response(200, json={})
+        return make_response(200, json_body={})
 
     with make_client(handler, make_spec(SYNC), api_key=None) as client:
         with pytest.raises(ConfigurationError, match="api_key"):
@@ -203,17 +208,54 @@ def test_missing_api_key_fails_before_any_request():
     assert calls == []
 
 
+def test_submit_does_not_follow_redirects_and_status_does():
+    seen = []
+
+    def handler(request):
+        seen.append((request.method, request.allow_redirects))
+        if request.method == "POST":
+            return make_response(200, json_body=submit_response())
+        if path_of(request).startswith("/status/"):
+            return make_response(200, json_body={"status": "COMPLETED"})
+        return make_response(
+            200, json_body={"images": [{"url": "https://cdn.test/out.png"}]}
+        )
+
+    with make_client(handler, make_spec(QUEUE)) as client:
+        client.call({"prompt": "a cat"})
+
+    assert ("POST", False) in seen
+    assert ("GET", True) in seen
+
+
+def test_post_redirect_is_reported_as_an_error():
+    attempts = []
+
+    def handler(request):
+        attempts.append(request)
+        return make_response(302, text="")
+
+    with make_client(handler, make_spec(SYNC)) as client:
+        with pytest.raises(APIError) as info:
+            client.call({"prompt": "a cat"})
+
+    assert len(attempts) == 1
+    assert info.value.status == 302
+
+
 def test_queue_polls_status_then_fetches_final_response():
     statuses = iter(["IN_QUEUE", "IN_PROGRESS", "COMPLETED"])
     status_calls = []
 
     def handler(request):
         if request.method == "POST":
-            return httpx.Response(200, json=submit_response())
-        if request.url.path.startswith("/status/"):
-            status_calls.append(str(request.url))
-            return httpx.Response(200, json={"status": next(statuses)})
-        return httpx.Response(200, json={"images": [{"url": "https://cdn.test/out.png"}]})
+            return make_response(200, json_body=submit_response())
+        if path_of(request).startswith("/status/"):
+            status_calls.append(request.url)
+            return make_response(200, json_body={"status": next(statuses)})
+        return make_response(
+            200, json_body={"images": [{"url": "https://cdn.test/out.png"}]}
+        )
 
     with make_client(handler, make_spec(QUEUE)) as client:
         result = client.call({"prompt": "a cat"})
@@ -229,10 +271,12 @@ def test_queue_reports_progress_on_every_poll():
 
     def handler(request):
         if request.method == "POST":
-            return httpx.Response(200, json=submit_response())
-        if request.url.path.startswith("/status/"):
-            return httpx.Response(200, json={"status": next(statuses)})
-        return httpx.Response(200, json={"images": [{"url": "https://cdn.test/out.png"}]})
+            return make_response(200, json_body=submit_response())
+        if path_of(request).startswith("/status/"):
+            return make_response(200, json_body={"status": next(statuses)})
+        return make_response(
+            200, json_body={"images": [{"url": "https://cdn.test/out.png"}]}
+        )
 
     with make_client(handler, make_spec(QUEUE)) as client:
         client.call({"prompt": "a cat"}, on_progress=seen.append)
@@ -251,10 +295,12 @@ def test_queue_logs_submission_and_completion(caplog):
 
     def handler(request):
         if request.method == "POST":
-            return httpx.Response(200, json=submit_response())
-        if request.url.path.startswith("/status/"):
-            return httpx.Response(200, json={"status": next(statuses)})
-        return httpx.Response(200, json={"images": [{"url": "https://cdn.test/out.png"}]})
+            return make_response(200, json_body=submit_response())
+        if path_of(request).startswith("/status/"):
+            return make_response(200, json_body={"status": next(statuses)})
+        return make_response(
+            200, json_body={"images": [{"url": "https://cdn.test/out.png"}]}
+        )
 
     with caplog.at_level(logging.INFO, logger="CloudRelay.client"):
         with make_client(handler, make_spec(QUEUE)) as client:
@@ -268,9 +314,9 @@ def test_queue_logs_submission_and_completion(caplog):
 def test_queue_failed_status_raises_with_request_id():
     def handler(request):
         if request.method == "POST":
-            return httpx.Response(200, json=submit_response())
-        if request.url.path.startswith("/status/"):
-            return httpx.Response(200, json={"status": "FAILED"})
+            return make_response(200, json_body=submit_response())
+        if path_of(request).startswith("/status/"):
+            return make_response(200, json_body={"status": "FAILED"})
         raise AssertionError("final response must not be fetched for a failed job")
 
     with make_client(handler, make_spec(QUEUE)) as client:
@@ -287,8 +333,10 @@ def test_retryable_status_is_retried_until_success():
     def handler(request):
         attempts.append(request)
         if len(attempts) < 3:
-            return httpx.Response(503, text="busy")
-        return httpx.Response(200, json={"images": [{"url": "https://cdn.test/ok.png"}]})
+            return make_response(503, text="busy")
+        return make_response(
+            200, json_body={"images": [{"url": "https://cdn.test/ok.png"}]}
+        )
 
     with make_client(handler, make_spec(SYNC)) as client:
         result = client.call({"prompt": "a cat"})
@@ -302,7 +350,7 @@ def test_retryable_status_gives_up_after_max_attempts():
 
     def handler(request):
         attempts.append(request)
-        return httpx.Response(429, text="slow down")
+        return make_response(429, text="slow down")
 
     with make_client(handler, make_spec(SYNC)) as client:
         with pytest.raises(APIError) as info:
@@ -318,8 +366,10 @@ def test_transport_error_is_retried_until_success():
     def handler(request):
         attempts.append(request)
         if len(attempts) < 3:
-            raise httpx.ConnectError("connection refused")
-        return httpx.Response(200, json={"images": [{"url": "https://cdn.test/ok.png"}]})
+            raise requests.ConnectionError("connection refused")
+        return make_response(
+            200, json_body={"images": [{"url": "https://cdn.test/ok.png"}]}
+        )
 
     with make_client(handler, make_spec(SYNC)) as client:
         result = client.call({"prompt": "a cat"})
@@ -333,7 +383,7 @@ def test_transport_error_gives_up_after_max_attempts():
 
     def handler(request):
         attempts.append(request)
-        raise httpx.ConnectError("connection refused")
+        raise requests.ConnectionError("connection refused")
 
     with make_client(handler, make_spec(SYNC)) as client:
         with pytest.raises(APIError, match="failed after 4 attempts"):
@@ -348,7 +398,7 @@ def test_client_errors_fail_without_retry(status):
 
     def handler(request):
         attempts.append(request)
-        return httpx.Response(status, json={"error": "nope"})
+        return make_response(status, json_body={"error": "nope"})
 
     with make_client(handler, make_spec(SYNC)) as client:
         with pytest.raises(APIError) as info:
@@ -361,7 +411,7 @@ def test_client_errors_fail_without_retry(status):
 
 def test_invalid_response_is_reported():
     def handler(request):
-        return httpx.Response(200, json={"images": []})
+        return make_response(200, json_body={"images": []})
 
     with make_client(handler, make_spec(SYNC)) as client:
         with pytest.raises(ResponseValidationError) as info:
@@ -377,10 +427,12 @@ def test_queue_reports_status_changes_to_the_callback():
 
     def handler(request):
         if request.method == "POST":
-            return httpx.Response(200, json=submit_response())
-        if request.url.path.startswith("/status/"):
-            return httpx.Response(200, json={"status": next(statuses)})
-        return httpx.Response(200, json={"images": [{"url": "https://cdn.test/out.png"}]})
+            return make_response(200, json_body=submit_response())
+        if path_of(request).startswith("/status/"):
+            return make_response(200, json_body={"status": next(statuses)})
+        return make_response(
+            200, json_body={"images": [{"url": "https://cdn.test/out.png"}]}
+        )
 
     with make_client(handler, make_spec(QUEUE)) as client:
         client.call({"prompt": "a cat"}, on_status=seen.append)
@@ -392,12 +444,14 @@ def test_submit_status_result_are_separate_steps():
     calls = []
 
     def handler(request):
-        calls.append((request.method, request.url.path))
+        calls.append((request.method, path_of(request)))
         if request.method == "POST":
-            return httpx.Response(200, json=submit_response())
-        if request.url.path.startswith("/status/"):
-            return httpx.Response(200, json={"status": "COMPLETED"})
-        return httpx.Response(200, json={"images": [{"url": "https://cdn.test/out.png"}]})
+            return make_response(200, json_body=submit_response())
+        if path_of(request).startswith("/status/"):
+            return make_response(200, json_body={"status": "COMPLETED"})
+        return make_response(
+            200, json_body={"images": [{"url": "https://cdn.test/out.png"}]}
+        )
 
     with make_client(handler, make_spec(QUEUE)) as client:
         job = client.submit({"prompt": "a cat"})
@@ -423,9 +477,9 @@ def test_should_cancel_stops_polling_between_iterations():
 
     def handler(request):
         if request.method == "POST":
-            return httpx.Response(200, json=submit_response())
+            return make_response(200, json_body=submit_response())
         polls.append(request)
-        return httpx.Response(200, json={"status": "IN_PROGRESS"})
+        return make_response(200, json_body={"status": "IN_PROGRESS"})
 
     with make_client(handler, make_spec(QUEUE)) as client:
         with pytest.raises(PollingCancelled) as info:
@@ -441,8 +495,8 @@ def test_should_cancel_stops_polling_between_iterations():
 def test_queue_timeout_reports_request_id():
     def handler(request):
         if request.method == "POST":
-            return httpx.Response(200, json=submit_response())
-        return httpx.Response(200, json={"status": "IN_PROGRESS"})
+            return make_response(200, json_body=submit_response())
+        return make_response(200, json_body={"status": "IN_PROGRESS"})
 
     spec = make_spec(
         QUEUE, execution={**QUEUE["execution"], "max_wait_sec": 0.05}
@@ -459,12 +513,12 @@ def test_kie_style_polling_builds_status_url_and_uses_status_payload():
     calls = []
 
     def handler(request):
-        calls.append((request.method, request.url.path, request.url.params.get("taskId")))
+        calls.append((request.method, path_of(request), query_of(request, "taskId")))
         if request.method == "POST":
-            return httpx.Response(200, json={"code": 200, "data": {"taskId": "task-1"}})
-        return httpx.Response(
+            return make_response(200, json_body={"code": 200, "data": {"taskId": "task-1"}})
+        return make_response(
             200,
-            json={
+            json_body={
                 "code": 200,
                 "data": {
                     "taskId": "task-1",
@@ -488,7 +542,9 @@ def test_kie_style_polling_builds_status_url_and_uses_status_payload():
 
 def test_kie_style_missing_task_id_reports_submit_body():
     def handler(request):
-        return httpx.Response(200, json={"code": 401, "msg": "invalid api key", "data": None})
+        return make_response(
+            200, json_body={"code": 401, "msg": "invalid api key", "data": None}
+        )
 
     with make_client(handler, make_spec(KIE)) as client:
         with pytest.raises(APIError) as info:
