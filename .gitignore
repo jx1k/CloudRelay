@@ -7,6 +7,9 @@ dist/
 wheels/
 .venv/
 
+# Test scratch files
+.scratch-*
+
 # Caches
 .pytest_cache/
 pytest-cache-files-*/

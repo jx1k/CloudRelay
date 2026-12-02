@@ -135,9 +135,18 @@ class ExecutionSpec:
         if template is not None:
             if not isinstance(template, str) or not template:
                 raise SpecError(f"{source}: execution.status_url_template must be a string")
-            placeholders = {
-                name for _, name, _, _ in Formatter().parse(template) if name is not None
-            }
+            try:
+                fields = list(Formatter().parse(template))
+            except ValueError as error:
+                raise SpecError(
+                    f"{source}: status_url_template is malformed: {error}"
+                ) from error
+            for _, field, format_spec, conversion in fields:
+                if field is not None and (format_spec or conversion):
+                    raise SpecError(
+                        f"{source}: status_url_template must not use format specs or conversions"
+                    )
+            placeholders = {field for _, field, _, _ in fields if field is not None}
             if placeholders != {"request_id"}:
                 raise SpecError(
                     f"{source}: status_url_template must use exactly {{request_id}}, "
@@ -199,16 +208,21 @@ class EndpointSpec:
         if response_schema is not None and not isinstance(response_schema, Mapping):
             raise SpecError(f"{source}: 'response_schema' must be an object or null")
 
-        base_url = str(_required(data, "base_url", source)).rstrip("/")
-        parts = urlsplit(base_url)
-        if parts.scheme != "https" or not parts.hostname:
-            raise SpecError(f"{source}: base_url must be an absolute https URL")
+        name = _required_text(data, "name", source)
+        path = _required_text(data, "path", source)
+        base_url = _required_text(data, "base_url", source).rstrip("/")
         try:
+            parts = urlsplit(base_url)
             base_origin = origin_of(base_url)
         except ValueError as error:
-            raise SpecError(f"{source}: base_url is not a valid URL") from error
+            raise SpecError(f"{source}: base_url is not a valid URL: {error}") from error
+        if parts.scheme != "https" or not parts.hostname:
+            raise SpecError(f"{source}: base_url must be an absolute https URL")
 
-        method = str(data.get("method", "POST")).upper()
+        method_value = data.get("method", "POST")
+        if not isinstance(method_value, str) or not method_value:
+            raise SpecError(f"{source}: 'method' must be a non-empty string")
+        method = method_value.upper()
         if method not in METHODS:
             raise SpecError(f"{source}: unsupported method {method!r}")
 
@@ -223,18 +237,25 @@ class EndpointSpec:
                     f"{source}: status_url_template must use the same origin as base_url"
                 )
 
-        request_encoding = str(data.get("request_encoding", "json")).lower()
+        encoding_value = data.get("request_encoding", "json")
+        if not isinstance(encoding_value, str) or not encoding_value:
+            raise SpecError(f"{source}: 'request_encoding' must be a non-empty string")
+        request_encoding = encoding_value.lower()
         if request_encoding not in {"json", "multipart"}:
             raise SpecError(
                 f"{source}: request_encoding must be 'json' or 'multipart', "
-                f"got {data.get('request_encoding')!r}"
+                f"got {encoding_value!r}"
             )
-        file_field = str(data.get("file_field", "file"))
-        if request_encoding == "multipart":
-            if not file_field:
-                raise SpecError(f"{source}: multipart requests need a non-empty file_field")
-            if execution.mode != "sync":
-                raise SpecError(f"{source}: multipart requests require execution.mode 'sync'")
+        file_field_value = data.get("file_field", "file")
+        if not isinstance(file_field_value, str) or not file_field_value:
+            raise SpecError(f"{source}: 'file_field' must be a non-empty string")
+        file_field = file_field_value
+        if request_encoding == "multipart" and execution.mode != "sync":
+            raise SpecError(f"{source}: multipart requests require execution.mode 'sync'")
+
+        provider_value = data.get("provider", "")
+        if not isinstance(provider_value, str):
+            raise SpecError(f"{source}: 'provider' must be a string")
 
         code_path = data.get("response_code_path")
         if code_path is not None and (not isinstance(code_path, str) or not code_path):
@@ -244,10 +265,10 @@ class EndpointSpec:
             raise SpecError(f"{source}: 'response_code_values' must be a non-empty list")
 
         return cls(
-            name=str(_required(data, "name", source)),
-            provider=str(data.get("provider", "")),
+            name=name,
+            provider=provider_value,
             base_url=base_url,
-            path=str(_required(data, "path", source)),
+            path=path,
             method=method,
             auth=_auth_spec(data.get("auth"), source),
             execution=execution,
@@ -327,10 +348,13 @@ def _path(data: Mapping[str, Any], key: str, default: str, source: str) -> str:
     return value
 
 
-def _required(data: Mapping[str, Any], key: str, source: str) -> Any:
+def _required_text(data: Mapping[str, Any], key: str, source: str) -> str:
     if key not in data:
         raise SpecError(f"{source}: missing required key {key!r}")
-    return data[key]
+    value = data[key]
+    if not isinstance(value, str) or not value:
+        raise SpecError(f"{source}: {key!r} must be a non-empty string")
+    return value
 
 
 def _auth_spec(data: Mapping[str, Any] | None, source: str) -> AuthSpec | None:
@@ -341,10 +365,11 @@ def _auth_spec(data: Mapping[str, Any] | None, source: str) -> AuthSpec | None:
     unknown = set(data) - AUTH_KEYS
     if unknown:
         raise SpecError(f"{source}: unknown auth keys: {', '.join(sorted(unknown))}")
-    header = str(_required(data, "header", source))
-    if not header:
-        raise SpecError(f"{source}: auth.header must not be empty")
-    return AuthSpec(header=header, prefix=str(data.get("prefix", "")))
+    header = _required_text(data, "header", source)
+    prefix = data.get("prefix", "")
+    if not isinstance(prefix, str):
+        raise SpecError(f"{source}: auth.prefix must be a string")
+    return AuthSpec(header=header, prefix=prefix)
 
 
 def _output_specs(data: list[dict[str, Any]] | None, source: str) -> list[dict[str, str]]:
@@ -359,11 +384,16 @@ def _output_specs(data: list[dict[str, Any]] | None, source: str) -> list[dict[s
             raise SpecError(f"{source}: outputs[{index}] has unknown keys: {sorted(unknown)}")
         if "name" not in item or "path" not in item:
             raise SpecError(f"{source}: outputs[{index}] needs 'name' and 'path'")
-        name = str(item["name"])
-        path = str(item["path"])
-        if not name or not path:
-            raise SpecError(f"{source}: outputs[{index}] needs non-empty 'name' and 'path'")
-        outputs.append({"name": name, "type": str(item.get("type", "url")), "path": path})
+        name = item["name"]
+        path = item["path"]
+        if not isinstance(name, str) or not name:
+            raise SpecError(f"{source}: outputs[{index}].name must be a non-empty string")
+        if not isinstance(path, str) or not path:
+            raise SpecError(f"{source}: outputs[{index}].path must be a non-empty string")
+        output_type = item.get("type", "url")
+        if not isinstance(output_type, str) or not output_type:
+            raise SpecError(f"{source}: outputs[{index}].type must be a non-empty string")
+        outputs.append({"name": name, "type": output_type, "path": path})
     if not outputs:
         raise SpecError(f"{source}: 'outputs' must declare at least one path")
     return outputs

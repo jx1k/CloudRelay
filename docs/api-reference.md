@@ -43,8 +43,8 @@ the connection pool closes on exit.
 | --- | --- | --- |
 | `call(endpoint, payload, api_key=None, file=None, should_cancel=None, on_status=None, on_progress=None)` | result dict | Submit, then poll until a terminal state. Blocks. |
 | `submit(endpoint, payload, api_key=None, file=None)` | `Job` | One POST. No waiting. |
-| `status(job)` | `JobStatus` | One GET. |
-| `result(job, status=None)` | result dict | Final GET, or the terminal status payload. |
+| `status(job)` | `JobStatus` | One GET. Queue jobs only. |
+| `result(job, status=None)` | result dict | Final GET, the terminal status payload, or the submit payload for sync jobs. |
 | `close()` | `None` | Closes the pool the client created. |
 
 `endpoint` is an `EndpointSpec` or the raw endpoint JSON object. `api_key` is passed per call, so one
@@ -53,7 +53,8 @@ multipart endpoint and is rejected for JSON endpoints.
 
 Redirects are never followed, and any 3xx status raises `APIError`. Credentials are attached only when
 the request URL has the same origin as the spec's `base_url`; a status or result URL on another host is
-fetched without auth.
+fetched without auth. Provider-supplied URLs must be https and must not resolve to a literal localhost,
+private, link-local, reserved, or unspecified address.
 
 If the spec declares `response_code_path`, a value outside `response_code_values` raises `APIError`
 with the provider body. If a declared output resolves to an empty list, `ExtractionError` is raised with

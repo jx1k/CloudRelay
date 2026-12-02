@@ -89,8 +89,11 @@ Queue mode sends the request, polls, then fetches the result:
 
 The loop: POST, read the id and URLs, GET the status, compare the state exactly, sleep between polls,
 then take the terminal status payload or GET the result URL, validate, extract. A `null` state raises
-`APIError`. Every polling error carries `request_id`. A template must be https and share the spec's
-`base_url` origin; credentials are never sent to another host.
+`APIError`. Every polling error carries `request_id`. A template must be https, must use plain
+`{request_id}` without conversions or format specs, and must share the spec's `base_url` origin.
+Credentials are never sent to another host. A status or result URL returned by the provider must be
+https and must not point at localhost or a literal private, link-local, reserved, or unspecified
+address; otherwise the call fails before the request.
 
 ## Multipart uploads
 

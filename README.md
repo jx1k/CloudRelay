@@ -123,11 +123,11 @@ Unknown keys are rejected at load time, as are malformed values: non-https base 
 intervals, empty or overlapping terminal states, and templates without exactly `{request_id}`.
 
 - `auth`: `header`, `prefix`. The key value is passed to each call.
-- `execution.mode`: `sync` or `queue`. Queue mode needs `poll_interval_sec`, `max_wait_sec`, and the
-  `status_url_path`, `response_url_path`, `request_id_path`, `status_field`, `completed_values`,
-  `failed_values` fields. Optional: `status_url_template` (built from `{request_id}` when the submit
-  response has no status URL) and `response_source` (`url` for a separate result GET, `status` to use
-  the last status payload as the result).
+- `execution.mode`: `sync` or `queue`. Queue mode uses `poll_interval_sec`, `max_wait_sec`, the
+  `status_url_path`, `response_url_path`, `request_id_path`, `status_field`, `completed_values`, and
+  `failed_values` fields, all with defaults except `mode`. Optional: `status_url_template` (built from
+  `{request_id}` when the submit response has no status URL) and `response_source` (`url` for a separate
+  result GET, `status` to use the last status payload as the result).
 - `outputs`: list of `{name, type, path}`. `path` supports dots, indexes, and wildcards:
   `images[*].url`, `video.url`, `data[0].url`. An output that resolves to an empty list raises
   `ExtractionError`, so a paid job with no media never looks successful.
@@ -153,8 +153,10 @@ result = client.result(job, status)  # final request plus validation
 ```
 
 `client.call(...)` runs that same loop for you and blocks until the result is ready. Use `submit`,
-`status`, and `result` when the loop, the retry policy, or the timing belongs to your code. The three
-methods perform one HTTP step each and read job ids, URLs, and state values from the spec.
+`status`, and `result` when the loop, the retry policy, or the timing belongs to your code. For queue
+jobs, `submit` and `status` make one HTTP call each, and `result` makes the final GET. For sync jobs,
+`submit` makes the POST, `status` is invalid, and `result` returns the payload already fetched by
+`submit` without another request.
 
 The client never downloads media. `outputs` holds URLs; fetching the bytes is up to you.
 
@@ -164,7 +166,9 @@ Status and result GETs retry timeouts, connection errors, and HTTP 429, 500, 502
 exponential backoff. A submit POST retries 429 by default, because the provider did not process it. It
 does not retry a timeout, connection error, or 5xx after the request was sent, because the job may
 already exist and be billed. Pass `retry_submit=True` to `Client` or `call()` when the provider is
-idempotent. Redirects are never followed, so credentials cannot follow a 3xx to another host.
+idempotent. Redirects are never followed, so credentials cannot follow a 3xx to another host. A status or
+result URL supplied by the provider must be https and must not point at localhost or a private,
+link-local, reserved, or unspecified address; otherwise `APIError` is raised before the request.
 
 ## Logging and progress
 

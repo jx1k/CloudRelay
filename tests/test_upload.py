@@ -1,3 +1,4 @@
+import uuid
 from pathlib import Path
 
 import pytest
@@ -31,7 +32,7 @@ UPLOAD = {
 
 @pytest.fixture
 def sample_file():
-    path = Path("upload-test-sample.bin")
+    path = Path(__file__).resolve().parent / f".scratch-{uuid.uuid4().hex}.bin"
     path.write_bytes(b"binary-data")
     try:
         yield path
@@ -67,7 +68,7 @@ def test_multipart_call_sends_file_and_text_fields(sample_file):
 
     assert seen["auth"] == "Bearer secret"
     assert seen["type"].startswith("multipart/form-data; boundary=")
-    assert b'name="file"; filename="upload-test-sample.bin"' in seen["body"]
+    assert f'name="file"; filename="{sample_file.name}"'.encode() in seen["body"]
     assert b'name="uploadPath"' in seen["body"]
     assert b"images" in seen["body"]
     assert result["outputs"]["url"] == ["https://cdn.test/f.bin"]

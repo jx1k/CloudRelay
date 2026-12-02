@@ -1,3 +1,4 @@
+import uuid
 from pathlib import Path
 
 import pytest
@@ -45,7 +46,7 @@ def test_missing_key_env_exits_two(capsys):
 
 def test_call_receives_file_and_key(monkeypatch, capsys):
     captured = {}
-    file_path = Path("cli-upload-test.bin")
+    file_path = Path(__file__).resolve().parent / f".scratch-{uuid.uuid4().hex}.bin"
     file_path.write_bytes(b"data")
 
     def fake_call(spec, payload, api_key=None, file=None):

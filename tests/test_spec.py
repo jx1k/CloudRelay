@@ -158,8 +158,13 @@ def test_malformed_specs_raise_spec_error():
         [],
         {**SPEC, "base_url": "http://api.test"},
         {**SPEC, "base_url": "https://api.test:bad"},
+        {**SPEC, "base_url": "https://[::1"},
+        {**SPEC, "base_url": "https://api.test:99999"},
         {**SPEC, "request_schema": None},
         {**SPEC, "unknown_key": True},
+        {**SPEC, "name": None},
+        {**SPEC, "path": None},
+        {**SPEC, "auth": {"header": None}},
         {**SPEC, "execution": {"mode": "queue", "poll_interval_sec": -1}},
         {**SPEC, "execution": {"mode": "queue", "completed_values": "COMPLETED"}},
         {**SPEC, "execution": {"mode": "queue", "completed_values": ["DONE"], "failed_values": ["DONE"]}},
@@ -168,6 +173,20 @@ def test_malformed_specs_raise_spec_error():
             "execution": {
                 "mode": "queue",
                 "status_url_template": "https://api.test/v1/status/{wrong}",
+            },
+        },
+        {
+            **SPEC,
+            "execution": {
+                "mode": "queue",
+                "status_url_template": "https://api.test/v1/status/{request_id",
+            },
+        },
+        {
+            **SPEC,
+            "execution": {
+                "mode": "queue",
+                "status_url_template": "https://api.test/v1/status/{request_id!r}",
             },
         },
     ]
@@ -182,3 +201,15 @@ def test_response_code_path_is_parsed():
 
     assert spec.response_code_path == "code"
     assert spec.response_code_values == (200,)
+
+
+def test_all_kie_task_specs_keep_the_provider_code_check():
+    specs = load_endpoints(Path(__file__).resolve().parents[1] / "endpoints")
+    task_specs = [
+        spec
+        for spec in specs.values()
+        if spec.provider == "kie" and spec.name != "kie_file_upload"
+    ]
+
+    assert len(task_specs) == 225
+    assert all(spec.response_code_path == "code" for spec in task_specs)

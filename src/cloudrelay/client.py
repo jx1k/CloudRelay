@@ -1,7 +1,8 @@
-"""Schema-driven HTTP client for one generation endpoint."""
+"""Schema-driven HTTP client for declared generation endpoints."""
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import logging
 import random
@@ -41,6 +42,50 @@ def _as_spec(endpoint: EndpointSpec | Mapping[str, Any]) -> EndpointSpec:
     if isinstance(endpoint, EndpointSpec):
         return endpoint
     return EndpointSpec.from_dict(endpoint, source="<spec>")
+
+
+def _forbidden_host(host: str) -> bool:
+    host = host.lower().rstrip(".")
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return (
+        address.is_private
+        or address.is_loopback
+        or address.is_link_local
+        or address.is_reserved
+        or address.is_multicast
+        or address.is_unspecified
+    )
+
+
+def _checked_provider_url(spec: EndpointSpec, url: str, request_id: str | None) -> str:
+    """Reject provider-supplied URLs that could reach internal services or use plain HTTP."""
+    try:
+        parts = urlsplit(url)
+        _ = parts.port
+    except ValueError as error:
+        raise APIError(
+            f"{spec.name}: invalid response URL {url!r}: {error}", request_id=request_id
+        ) from error
+    if parts.scheme != "https" or not parts.hostname:
+        raise APIError(
+            f"{spec.name}: response URL must be https: {url!r}", request_id=request_id
+        )
+    if parts.username or parts.password:
+        raise APIError(
+            f"{spec.name}: response URL must not contain user info",
+            request_id=request_id,
+        )
+    if _forbidden_host(parts.hostname):
+        raise APIError(
+            f"{spec.name}: response URL host is not allowed: {parts.hostname}",
+            request_id=request_id,
+        )
+    return url
 
 
 @dataclass(frozen=True)
@@ -242,11 +287,12 @@ class Client:
         execution = spec.execution
         if not job.status_url:
             raise ConfigurationError(f"{spec.name}: this job has no status URL")
+        url = _checked_provider_url(spec, job.status_url, job.request_id)
         data = self._json(
             self._send(
                 "GET",
-                job.status_url,
-                headers=self._auth_headers(spec, job.api_key, job.status_url),
+                url,
+                headers=self._auth_headers(spec, job.api_key, url),
                 request_id=job.request_id,
             ),
             job.request_id,
@@ -285,11 +331,12 @@ class Client:
         else:
             if not job.response_url:
                 raise ConfigurationError(f"{spec.name}: this job has no response URL")
+            url = _checked_provider_url(spec, job.response_url, job.request_id)
             final = self._json(
                 self._send(
                     "GET",
-                    job.response_url,
-                    headers=self._auth_headers(spec, job.api_key, job.response_url),
+                    url,
+                    headers=self._auth_headers(spec, job.api_key, url),
                     request_id=job.request_id,
                 ),
                 job.request_id,

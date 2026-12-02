@@ -543,6 +543,99 @@ def test_submit_429_is_retried_even_without_retry_submit():
     assert result["outputs"]["images"] == ["https://cdn.test/ok.png"]
 
 
+def test_provider_http_status_url_is_rejected():
+    def handler(request):
+        if request.method == "POST":
+            response = submit_response()
+            response["status_url"] = "http://api.test/status/req-1"
+            return make_response(200, json_body=response)
+        raise AssertionError("the status URL must be rejected before any GET")
+
+    with make_client(handler) as client:
+        with pytest.raises(APIError, match="https"):
+            client.call(make_spec(QUEUE), {"prompt": "a cat"}, api_key="k")
+
+
+def test_provider_private_status_url_is_rejected():
+    def handler(request):
+        if request.method == "POST":
+            response = submit_response()
+            response["status_url"] = "https://127.0.0.1/status/req-1"
+            return make_response(200, json_body=response)
+        raise AssertionError("the private host must be rejected before any GET")
+
+    with make_client(handler) as client:
+        with pytest.raises(APIError, match="not allowed"):
+            client.call(make_spec(QUEUE), {"prompt": "a cat"}, api_key="k")
+
+
+def test_provider_url_with_bad_port_is_rejected():
+    def handler(request):
+        if request.method == "POST":
+            response = submit_response()
+            response["status_url"] = "https://evil.test:99999/status/req-1"
+            return make_response(200, json_body=response)
+        raise AssertionError("the invalid port must be rejected before any GET")
+
+    with make_client(handler) as client:
+        with pytest.raises(APIError, match="invalid response URL"):
+            client.call(make_spec(QUEUE), {"prompt": "a cat"}, api_key="k")
+
+
+def test_result_redirect_is_rejected():
+    def handler(request):
+        if request.method == "POST":
+            return make_response(200, json_body=submit_response())
+        if path_of(request).startswith("/status/"):
+            return make_response(200, json_body={"status": "COMPLETED"})
+        return make_response(302, text="")
+
+    with make_client(handler) as client:
+        with pytest.raises(APIError) as info:
+            client.call(make_spec(QUEUE), {"prompt": "a cat"}, api_key="k")
+
+    assert info.value.status == 302
+
+
+def test_final_payload_code_error_raises():
+    def handler(request):
+        if request.method == "POST":
+            return make_response(
+                200, json_body={"code": 200, **submit_response()}
+            )
+        if path_of(request).startswith("/status/"):
+            return make_response(200, json_body={"code": 200, "status": "COMPLETED"})
+        return make_response(200, json_body={"code": 401, "msg": "nope"})
+
+    with make_client(handler) as client:
+        with pytest.raises(APIError) as info:
+            client.call(
+                make_spec(QUEUE, response_code_path="code"),
+                {"prompt": "a cat"},
+                api_key="k",
+            )
+
+    assert "code 401" in str(info.value)
+    assert info.value.request_id == "req-1"
+
+
+def test_custom_response_code_values_accept_the_payload():
+    def handler(request):
+        return make_response(
+            200,
+            json_body={
+                "code": 0,
+                "images": [{"url": "https://cdn.test/one.png"}],
+            },
+        )
+
+    spec = make_spec(SYNC, response_code_path="code", response_code_values=[0])
+    with make_client(handler) as client:
+        result = client.call(spec, {"prompt": "a cat"}, api_key="k")
+
+    assert result["outputs"]["images"] == ["https://cdn.test/one.png"]
+
+
 @pytest.mark.parametrize("status", [401, 422])
 def test_client_errors_fail_without_retry(status):
     attempts = []
