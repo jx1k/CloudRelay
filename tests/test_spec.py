@@ -157,6 +157,7 @@ def test_malformed_specs_raise_spec_error():
     cases = [
         [],
         {**SPEC, "base_url": "http://api.test"},
+        {**SPEC, "base_url": "https://api.test:bad"},
         {**SPEC, "request_schema": None},
         {**SPEC, "unknown_key": True},
         {**SPEC, "execution": {"mode": "queue", "poll_interval_sec": -1}},

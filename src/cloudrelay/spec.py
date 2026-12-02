@@ -203,6 +203,10 @@ class EndpointSpec:
         parts = urlsplit(base_url)
         if parts.scheme != "https" or not parts.hostname:
             raise SpecError(f"{source}: base_url must be an absolute https URL")
+        try:
+            base_origin = origin_of(base_url)
+        except ValueError as error:
+            raise SpecError(f"{source}: base_url is not a valid URL") from error
 
         method = str(data.get("method", "POST")).upper()
         if method not in METHODS:
@@ -210,8 +214,11 @@ class EndpointSpec:
 
         execution = ExecutionSpec.from_dict(data.get("execution") or {"mode": "sync"}, source)
         if execution.status_url_template:
-            template_origin = origin_of(execution.status_url_template)
-            if template_origin != origin_of(base_url):
+            try:
+                template_origin = origin_of(execution.status_url_template)
+            except ValueError as error:
+                raise SpecError(f"{source}: status_url_template is not a valid URL") from error
+            if template_origin != base_origin:
                 raise SpecError(
                     f"{source}: status_url_template must use the same origin as base_url"
                 )
