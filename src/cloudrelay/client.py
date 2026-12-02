@@ -9,18 +9,19 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Mapping
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import requests
 
 from .exceptions import (
     APIError,
     ConfigurationError,
+    ExtractionError,
     PollingCancelled,
     QueueTimeout,
 )
 from .extractors import dig, extract_outputs
-from .spec import EndpointSpec
+from .spec import EndpointSpec, origin_of
 
 logger = logging.getLogger(__name__)
 
@@ -85,14 +86,20 @@ class Client:
         timeout: float = 60.0,
         max_attempts: int = 4,
         retry_delay: Callable[[int], float] | None = None,
+        retry_submit: bool = False,
         http: requests.Session | None = None,
     ) -> None:
-        """Transport settings only. Pass api_key to each call."""
+        """Transport settings only. Pass api_key to each call.
+
+        retry_submit retries POSTs after transport errors and 5xx responses. Off by default,
+        because a retried submit can create a second paid job.
+        """
         self._timeout = timeout
         self._http = http if http is not None else requests.Session()
         self._owns_http = http is None
         self._max_attempts = max_attempts
         self._retry_delay = retry_delay if retry_delay is not None else _default_delay
+        self._retry_submit = retry_submit
 
     def __enter__(self) -> "Client":
         return self
@@ -216,12 +223,14 @@ class Client:
             self._send(
                 spec.method,
                 spec.url,
-                headers=self._auth_headers(spec, api_key),
+                headers=self._auth_headers(spec, api_key, spec.url),
                 body=body,
                 file_path=file_path,
                 file_field=spec.file_field,
+                retry=self._retry_submit,
             )
         )
+        self._check_code(spec, submitted)
         job = self._job(spec, submitted, api_key)
         if job.request_id:
             logger.info("%s: submitted task %s", spec.name, job.request_id)
@@ -237,11 +246,12 @@ class Client:
             self._send(
                 "GET",
                 job.status_url,
-                headers=self._auth_headers(spec, job.api_key),
+                headers=self._auth_headers(spec, job.api_key, job.status_url),
                 request_id=job.request_id,
             ),
             job.request_id,
         )
+        self._check_code(spec, data, job.request_id)
         state = dig(data, execution.status_field)
         if state is None:
             raise APIError(
@@ -263,6 +273,8 @@ class Client:
         """
         spec = job.spec
         execution = spec.execution
+        if execution.mode == "sync":
+            return self._result(spec, None, spec.validate_response(job.submitted))
         if execution.response_source == "status":
             if status is None:
                 raise ConfigurationError(
@@ -277,12 +289,27 @@ class Client:
                 self._send(
                     "GET",
                     job.response_url,
-                    headers=self._auth_headers(spec, job.api_key),
+                    headers=self._auth_headers(spec, job.api_key, job.response_url),
                     request_id=job.request_id,
                 ),
                 job.request_id,
             )
-        return self._result(spec, job.request_id, spec.validate_response(final))
+        self._check_code(spec, final, job.request_id)
+        return self._result(spec, job.request_id, spec.validate_response(final, job.request_id))
+
+    def _check_code(
+        self, spec: EndpointSpec, data: Any, request_id: str | None = None
+    ) -> None:
+        """Map a provider response code to APIError when the spec declares one."""
+        if spec.response_code_path is None:
+            return
+        code = dig(data, spec.response_code_path)
+        if code not in spec.response_code_values:
+            raise APIError(
+                f"{spec.name}: provider returned code {code!r}",
+                body=_snippet(json.dumps(data, default=str)),
+                request_id=request_id,
+            )
 
     def _job(self, spec: EndpointSpec, submitted: Any, api_key: str | None) -> Job:
         execution = spec.execution
@@ -328,8 +355,13 @@ class Client:
             api_key=api_key,
         )
 
-    def _auth_headers(self, spec: EndpointSpec, api_key: str | None) -> dict[str, str]:
+    def _auth_headers(
+        self, spec: EndpointSpec, api_key: str | None, url: str
+    ) -> dict[str, str]:
         if spec.auth is None:
+            return {}
+        # Never send credentials to a host the spec did not declare.
+        if origin_of(url) != origin_of(spec.base_url):
             return {}
         key = (api_key or "").strip()
         if not key:
@@ -348,6 +380,7 @@ class Client:
         request_id: str | None = None,
         file_path: Path | None = None,
         file_field: str = "file",
+        retry: bool = True,
     ) -> requests.Response:
         attempt = 0
         while True:
@@ -357,6 +390,10 @@ class Client:
                     method, url, headers, body, request_id, file_path, file_field
                 )
             except (requests.Timeout, requests.ConnectionError) as error:
+                if not retry:
+                    raise APIError(
+                        f"{method} {url} failed: {error}", request_id=request_id
+                    ) from error
                 if attempt >= self._max_attempts:
                     raise APIError(
                         f"{method} {url} failed after {self._max_attempts} attempts: {error}",
@@ -374,7 +411,9 @@ class Client:
                 ) from error
 
             if response.status_code in RETRYABLE_STATUS:
-                if attempt < self._max_attempts:
+                # 429 means the request was not processed, so it is safe even for a POST.
+                can_retry = retry or response.status_code == 429
+                if can_retry and attempt < self._max_attempts:
                     delay = self._retry_delay(attempt)
                     logger.warning(
                         "%s %s returned HTTP %s; retrying in %.1fs",
@@ -386,8 +425,7 @@ class Client:
                     time.sleep(delay)
                     continue
                 raise APIError(
-                    f"{method} {url} returned HTTP {response.status_code} after "
-                    f"{self._max_attempts} attempts",
+                    f"{method} {url} returned HTTP {response.status_code}",
                     status=response.status_code,
                     body=_snippet(response.text),
                     request_id=request_id,
@@ -411,9 +449,10 @@ class Client:
         file_path: Path | None,
         file_field: str,
     ) -> requests.Response:
-        logger.debug("%s %s", method, url)
-        # GET follows redirects; POST does not, so a redirected submit fails loudly.
-        allow_redirects = method.upper() == "GET"
+        parts = urlsplit(url)
+        logger.debug("%s %s://%s%s", method, parts.scheme, parts.netloc, parts.path)
+        # Redirects are refused everywhere so credentials cannot follow a 3xx to another host.
+        allow_redirects = False
         if file_path is None:
             return self._http.request(
                 method,
@@ -447,10 +486,24 @@ class Client:
             ) from error
 
     def _result(self, spec: EndpointSpec, request_id: str | None, raw: Any) -> dict[str, Any]:
+        try:
+            outputs = extract_outputs(spec.outputs, raw)
+        except ExtractionError as error:
+            raise ExtractionError(
+                str(error), endpoint=spec.name, request_id=request_id, raw=raw
+            ) from error
+        for output in spec.outputs:
+            if not outputs.get(output["name"]):
+                raise ExtractionError(
+                    f"output {output['name']!r} resolved to an empty list",
+                    endpoint=spec.name,
+                    request_id=request_id,
+                    raw=raw,
+                )
         return {
             "endpoint": spec.name,
             "request_id": request_id,
-            "outputs": extract_outputs(spec.outputs, raw),
+            "outputs": outputs,
             "raw": raw,
         }
 
@@ -467,6 +520,7 @@ def call(
     timeout: float = 60.0,
     max_attempts: int = 4,
     retry_delay: Callable[[int], float] | None = None,
+    retry_submit: bool = False,
     http: requests.Session | None = None,
 ) -> dict[str, Any]:
     """One-shot call: opens a session, runs the endpoint, closes the session."""
@@ -474,6 +528,7 @@ def call(
         timeout=timeout,
         max_attempts=max_attempts,
         retry_delay=retry_delay,
+        retry_submit=retry_submit,
         http=http,
     ) as client:
         return client.call(

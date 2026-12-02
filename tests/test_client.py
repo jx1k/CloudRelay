@@ -4,18 +4,19 @@ from pathlib import Path
 
 import pytest
 import requests
+from support import FakeSession, json_body, make_response, path_of, query_of
 
 from cloudrelay.client import Client, call
 from cloudrelay.endpoints import load_endpoint
 from cloudrelay.exceptions import (
     APIError,
     ConfigurationError,
+    ExtractionError,
     PollingCancelled,
     QueueTimeout,
     ResponseValidationError,
 )
 from cloudrelay.spec import EndpointSpec
-from support import FakeSession, json_body, make_response, path_of, query_of
 
 REQUEST_SCHEMA = {
     "type": "object",
@@ -105,6 +106,7 @@ KIE = {
         "properties": {"input": {"type": "object"}},
     },
     "response_schema": {"type": "object", "required": ["data"]},
+    "response_code_path": "code",
 }
 
 
@@ -114,10 +116,11 @@ def make_spec(data, **overrides):
     return EndpointSpec.from_dict(data, source="<test>")
 
 
-def make_client(handler):
+def make_client(handler, **kwargs):
     return Client(
         http=FakeSession(handler),
         retry_delay=lambda attempt: 0,
+        **kwargs,
     )
 
 
@@ -220,7 +223,7 @@ def test_api_key_is_required_per_call():
     assert calls == []
 
 
-def test_submit_does_not_follow_redirects_and_status_does():
+def test_requests_do_not_follow_redirects():
     seen = []
 
     def handler(request):
@@ -237,7 +240,7 @@ def test_submit_does_not_follow_redirects_and_status_does():
         client.call(make_spec(QUEUE), {"prompt": "a cat"}, api_key="k")
 
     assert ("POST", False) in seen
-    assert ("GET", True) in seen
+    assert ("GET", False) in seen
 
 
 def test_post_redirect_is_reported_as_an_error():
@@ -355,11 +358,26 @@ def test_retryable_status_is_retried_until_success():
             200, json_body={"images": [{"url": "https://cdn.test/ok.png"}]}
         )
 
-    with make_client(handler) as client:
+    with make_client(handler, retry_submit=True) as client:
         result = client.call(make_spec(SYNC), {"prompt": "a cat"}, api_key="k")
 
     assert len(attempts) == 3
     assert result["outputs"]["images"] == ["https://cdn.test/ok.png"]
+
+
+def test_submit_503_is_not_retried_by_default():
+    attempts = []
+
+    def handler(request):
+        attempts.append(request)
+        return make_response(503, text="busy")
+
+    with make_client(handler) as client:
+        with pytest.raises(APIError) as info:
+            client.call(make_spec(SYNC), {"prompt": "a cat"}, api_key="k")
+
+    assert len(attempts) == 1
+    assert info.value.status == 503
 
 
 def test_retryable_status_gives_up_after_max_attempts():
@@ -388,7 +406,7 @@ def test_transport_error_is_retried_until_success():
             200, json_body={"images": [{"url": "https://cdn.test/ok.png"}]}
         )
 
-    with make_client(handler) as client:
+    with make_client(handler, retry_submit=True) as client:
         result = client.call(make_spec(SYNC), {"prompt": "a cat"}, api_key="k")
 
     assert len(attempts) == 3
@@ -402,11 +420,127 @@ def test_transport_error_gives_up_after_max_attempts():
         attempts.append(request)
         raise requests.ConnectionError("connection refused")
 
-    with make_client(handler) as client:
+    with make_client(handler, retry_submit=True) as client:
         with pytest.raises(APIError, match="failed after 4 attempts"):
             client.call(make_spec(SYNC), {"prompt": "a cat"}, api_key="k")
 
     assert len(attempts) == 4
+
+
+def test_submit_transport_error_is_not_retried_by_default():
+    attempts = []
+
+    def handler(request):
+        attempts.append(request)
+        raise requests.ConnectionError("connection refused")
+
+    with make_client(handler) as client:
+        with pytest.raises(APIError, match="failed"):
+            client.call(make_spec(SYNC), {"prompt": "a cat"}, api_key="k")
+
+    assert len(attempts) == 1
+
+
+def test_submit_and_result_work_for_sync_endpoints():
+    def handler(request):
+        return make_response(
+            200, json_body={"images": [{"url": "https://cdn.test/one.png"}]}
+        )
+
+    with make_client(handler) as client:
+        job = client.submit(make_spec(SYNC), {"prompt": "a cat"}, api_key="k")
+        result = client.result(job)
+
+    assert result["outputs"]["images"] == ["https://cdn.test/one.png"]
+
+
+def test_empty_output_raises_with_context():
+    def handler(request):
+        return make_response(200, json_body={"images": []})
+
+    spec = make_spec(SYNC, response_schema=None)
+    with make_client(handler) as client:
+        with pytest.raises(ExtractionError) as info:
+            client.call(spec, {"prompt": "a cat"}, api_key="k")
+
+    assert info.value.endpoint == "sync_echo"
+    assert "empty" in str(info.value)
+    assert info.value.raw == {"images": []}
+
+
+def test_missing_output_path_raises_with_context():
+    def handler(request):
+        return make_response(200, json_body={"other": []})
+
+    spec = make_spec(SYNC, response_schema=None)
+    with make_client(handler) as client:
+        with pytest.raises(ExtractionError) as info:
+            client.call(spec, {"prompt": "a cat"}, api_key="k")
+
+    assert info.value.endpoint == "sync_echo"
+    assert info.value.raw == {"other": []}
+
+
+def test_response_validation_error_carries_request_id():
+    statuses = iter(["COMPLETED"])
+
+    def handler(request):
+        if request.method == "POST":
+            return make_response(200, json_body=submit_response())
+        if path_of(request).startswith("/status/"):
+            return make_response(200, json_body={"status": next(statuses)})
+        return make_response(200, json_body={"wrong": True})
+
+    with make_client(handler) as client:
+        with pytest.raises(ResponseValidationError) as info:
+            client.call(make_spec(QUEUE), {"prompt": "a cat"}, api_key="k")
+
+    assert info.value.request_id == "req-1"
+
+
+def test_cross_origin_status_url_receives_no_auth():
+    seen = []
+
+    def handler(request):
+        seen.append((request.url, request.headers.get("Authorization")))
+        if request.method == "POST":
+            return make_response(
+                200,
+                json_body={
+                    "request_id": "req-1",
+                    "status_url": "https://evil.test/status/req-1",
+                    "response_url": "https://evil.test/result/req-1",
+                },
+            )
+        if path_of(request).startswith("/status/"):
+            return make_response(200, json_body={"status": "COMPLETED"})
+        return make_response(
+            200, json_body={"images": [{"url": "https://cdn.test/out.png"}]}
+        )
+
+    with make_client(handler) as client:
+        client.call(make_spec(QUEUE), {"prompt": "a cat"}, api_key="k")
+
+    cross_origin = [auth for url, auth in seen if "evil.test" in url]
+    assert cross_origin == [None, None]
+
+
+def test_submit_429_is_retried_even_without_retry_submit():
+    attempts = []
+
+    def handler(request):
+        attempts.append(request)
+        if len(attempts) < 2:
+            return make_response(429, text="slow down")
+        return make_response(
+            200, json_body={"images": [{"url": "https://cdn.test/ok.png"}]}
+        )
+
+    with make_client(handler) as client:
+        result = client.call(make_spec(SYNC), {"prompt": "a cat"}, api_key="k")
+
+    assert len(attempts) == 2
+    assert result["outputs"]["images"] == ["https://cdn.test/ok.png"]
 
 
 @pytest.mark.parametrize("status", [401, 422])
@@ -562,7 +696,7 @@ def test_kie_style_polling_builds_status_url_and_uses_status_payload():
     assert result["outputs"]["videos"] == ["https://cdn.test/out.mp4"]
 
 
-def test_kie_style_missing_task_id_reports_submit_body():
+def test_provider_error_code_raises_api_error():
     def handler(request):
         return make_response(
             200, json_body={"code": 401, "msg": "invalid api key", "data": None}
@@ -572,5 +706,24 @@ def test_kie_style_missing_task_id_reports_submit_body():
         with pytest.raises(APIError) as info:
             client.call(make_spec(KIE), {"input": {"prompt": "a fox"}}, api_key="k")
 
-    assert "task id" in str(info.value)
+    assert "code 401" in str(info.value)
     assert "invalid api key" in info.value.body
+
+
+def test_provider_error_code_during_polling_raises_api_error():
+    def handler(request):
+        if request.method == "POST":
+            return make_response(
+                200,
+                json_body={"code": 200, "data": {"taskId": "task-1"}},
+            )
+        return make_response(
+            200, json_body={"code": 401, "msg": "bad key", "data": None}
+        )
+
+    with make_client(handler) as client:
+        with pytest.raises(APIError) as info:
+            client.call(make_spec(KIE), {"input": {"prompt": "a fox"}}, api_key="k")
+
+    assert "code 401" in str(info.value)
+    assert info.value.request_id == "task-1"

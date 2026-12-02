@@ -89,7 +89,8 @@ Queue mode sends the request, polls, then fetches the result:
 
 The loop: POST, read the id and URLs, GET the status, compare the state exactly, sleep between polls,
 then take the terminal status payload or GET the result URL, validate, extract. A `null` state raises
-`APIError`. Every polling error carries `request_id`.
+`APIError`. Every polling error carries `request_id`. A template must be https and share the spec's
+`base_url` origin; credentials are never sent to another host.
 
 ## Multipart uploads
 
@@ -101,8 +102,9 @@ An endpoint that takes a file instead of JSON adds two keys:
 ```
 
 `request_schema` then describes the text form fields, not the file. The caller passes the local path as
-`call(payload, file=...)`, and the MIME type is guessed from the filename. Multipart endpoints must use
-`"mode": "sync"`. Without a file argument the client raises `ConfigurationError` before any request.
+`call(endpoint, payload, file=...)`, and the MIME type is guessed from the filename. Multipart endpoints
+must use `"mode": "sync"`. Without a file argument the client raises `ConfigurationError` before any
+request.
 
 ## outputs
 
@@ -114,7 +116,8 @@ Paths support keys, indexes, and wildcards: `video.url`, `data[0].url`, `images[
 `output[*].content[*].text`. `type` is a label only.
 
 Every output returns a list, even for one value. A missing key or bad index raises `ExtractionError`,
-so the path must match the documented response exactly. Wildcards require a list.
+so the path must match the documented response exactly. Wildcards require a list. An output that
+resolves to an empty list also raises `ExtractionError`, with the endpoint, request id, and raw payload.
 
 ## request_schema
 
@@ -130,7 +133,28 @@ The schema of the whole HTTP body, not an inner `input`.
 ## response_schema
 
 Optional. Applied to the final payload only: sync response, result GET, or terminal status payload.
-Failure raises `ResponseValidationError` with field errors and a snippet. Keep required fields minimal.
+Failure raises `ResponseValidationError` with field errors, a snippet, and the request id. Keep required
+fields minimal.
+
+## response_code_path
+
+Providers often return HTTP 200 with an error code in the body. Declare the path so those bodies do not
+look like success:
+
+```json
+"response_code_path": "code",
+"response_code_values": [200]
+```
+
+`response_code_values` defaults to `[200]`. Anything else raises `APIError` with the provider body and
+the known request id. The check runs after submit, after every status poll, and on the final payload.
+
+## Spec validation
+
+Loading is strict. Unknown top-level, execution, auth, or output keys raise `SpecError`, as do a missing
+`request_schema`, a base URL that is not https, an unsupported method, a negative poll interval, empty
+or overlapping terminal state lists, and templates without exactly `{request_id}`. Failing at load time
+beats failing after a paid request.
 
 ## Examples
 

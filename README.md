@@ -67,16 +67,22 @@ For persistence on macOS and Linux, append the export line to `~/.zshrc` (zsh, t
 `~/.bashrc` (bash), then open a new shell. `setx` also only affects new windows.
 
 One client is a reusable session for any number of providers. Every call passes its own key, so a key
-cannot leak from one provider to another. A missing key raises `ConfigurationError` before any request.
+cannot leak from one provider to another. Credentials are only attached to the origin declared in the
+spec's `base_url`; a status or result URL on another host is fetched without them. A missing key raises
+`ConfigurationError` before any request.
 
 ## CLI
 
 ```pwsh
 $env:EXAMPLE_API_KEY = "your-key"
-cloudrelay fal_flux_dev --api-key $env:EXAMPLE_API_KEY --json '{"prompt": "a red fox"}'
-cloudrelay example_image_sync --api-key $env:EXAMPLE_API_KEY --json '{"prompt": "a red fox"}' --raw
-python -m cloudrelay.cli fal_flux_dev --api-key $env:EXAMPLE_API_KEY --json-file payload.json
+cloudrelay fal_flux_dev --api-key-env EXAMPLE_API_KEY --json '{"prompt": "a red fox"}'
+cloudrelay example_image_sync --api-key-env EXAMPLE_API_KEY --json '{"prompt": "a red fox"}' --raw
+python -m cloudrelay.cli fal_flux_dev --api-key-env EXAMPLE_API_KEY --json-file payload.json
 ```
+
+`--api-key-env` reads the key from an environment variable without putting it on the command line.
+`--api-key` still works, but the value is visible in the process list. `--json` and `--json-file`
+cannot be combined. Multipart endpoints take the local path with `--file`.
 
 The CLI prints `endpoint`, `request_id`, and `outputs` as JSON. Add `--raw` to include the validated
 provider response. It loads the spec folder or file, picks the requested endpoint, and makes one call.
@@ -113,14 +119,21 @@ files you need and delete the rest.
 Required keys: `name`, `base_url`, `path`, `outputs`, `request_schema`. Optional: `provider`, `method`
 (defaults to `POST`), `auth`, `execution` (defaults to `{"mode": "sync"}`), `response_schema`.
 
-- `auth`: `header`, `prefix`. The key value is passed to the client or to one call.
+Unknown keys are rejected at load time, as are malformed values: non-https base URLs, negative poll
+intervals, empty or overlapping terminal states, and templates without exactly `{request_id}`.
+
+- `auth`: `header`, `prefix`. The key value is passed to each call.
 - `execution.mode`: `sync` or `queue`. Queue mode needs `poll_interval_sec`, `max_wait_sec`, and the
   `status_url_path`, `response_url_path`, `request_id_path`, `status_field`, `completed_values`,
   `failed_values` fields. Optional: `status_url_template` (built from `{request_id}` when the submit
   response has no status URL) and `response_source` (`url` for a separate result GET, `status` to use
   the last status payload as the result).
 - `outputs`: list of `{name, type, path}`. `path` supports dots, indexes, and wildcards:
-  `images[*].url`, `video.url`, `data[0].url`.
+  `images[*].url`, `video.url`, `data[0].url`. An output that resolves to an empty list raises
+  `ExtractionError`, so a paid job with no media never looks successful.
+- `request_encoding`: `json` (default) or `multipart`, with `file_field` naming the file form field.
+- `response_code_path`: dot path to a provider status code, for example `code`. Values not in
+  `response_code_values` (default `[200]`) raise `APIError` with the response body.
 - `request_schema` defaults are filled in before validation. The caller's dict is not mutated.
 
 ## Jobs and polling
@@ -128,7 +141,7 @@ Required keys: `name`, `base_url`, `path`, `outputs`, `request_schema`. Optional
 Queue endpoints split into three calls, so the waiting loop stays in your code:
 
 ```python
-job = client.submit(spec, payload)  # one POST, returns a Job
+job = client.submit(spec, payload, api_key=key)  # one POST, returns a Job
 while True:
     status = client.status(job)  # one GET
     if status.done:
@@ -144,6 +157,14 @@ result = client.result(job, status)  # final request plus validation
 methods perform one HTTP step each and read job ids, URLs, and state values from the spec.
 
 The client never downloads media. `outputs` holds URLs; fetching the bytes is up to you.
+
+## Retries
+
+Status and result GETs retry timeouts, connection errors, and HTTP 429, 500, 502, 503, and 504 with
+exponential backoff. A submit POST retries 429 by default, because the provider did not process it. It
+does not retry a timeout, connection error, or 5xx after the request was sent, because the job may
+already exist and be billed. Pass `retry_submit=True` to `Client` or `call()` when the provider is
+idempotent. Redirects are never followed, so credentials cannot follow a 3xx to another host.
 
 ## Logging and progress
 

@@ -10,3 +10,11 @@ wheels/
 # Caches
 .pytest_cache/
 pytest-cache-files-*/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Editors
+.idea/
+.vscode/

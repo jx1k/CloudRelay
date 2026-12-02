@@ -15,7 +15,8 @@ from cloudrelay import (
 
 ```python
 call(endpoint, payload, api_key=None, *, file=None, should_cancel=None, on_status=None,
-     on_progress=None, timeout=60.0, max_attempts=4, retry_delay=None, http=None)
+     on_progress=None, timeout=60.0, max_attempts=4, retry_delay=None, retry_submit=False,
+     http=None)
 ```
 
 One-shot call. Opens a `Client`, runs one endpoint, closes it. It takes the same call arguments as
@@ -24,7 +25,7 @@ One-shot call. Opens a `Client`, runs one endpoint, closes it. It takes the same
 ## Client
 
 ```python
-Client(*, timeout=60.0, max_attempts=4, retry_delay=None, http=None)
+Client(*, timeout=60.0, max_attempts=4, retry_delay=None, retry_submit=False, http=None)
 ```
 
 A reusable HTTP session. Each call names its endpoint and its `api_key`. Use it as a context manager;
@@ -35,6 +36,7 @@ the connection pool closes on exit.
 | `timeout` | `float` | Per-request timeout in seconds. |
 | `max_attempts` | `int` | Attempts for retryable failures: 429, 500, 502, 503, 504, timeouts, transport errors. |
 | `retry_delay` | callable attempt number to seconds | Defaults to exponential backoff with jitter, capped at 8s. |
+| `retry_submit` | `bool` | Retry POSTs after transport errors and 5xx. Off by default, because a retried submit can create a second paid job. 429 is always retried. |
 | `http` | `requests.Session` or `None` | Inject a session for tests or a shared connection pool. Injected sessions are not closed. |
 
 | Method | Returns | HTTP calls |
@@ -49,8 +51,13 @@ the connection pool closes on exit.
 session can serve several providers without leaking a key across them. `file` is a local path for a
 multipart endpoint and is rejected for JSON endpoints.
 
-GET requests follow redirects. POST requests do not, and any 3xx status raises `APIError` so a
-redirected submit fails loudly instead of turning into a GET.
+Redirects are never followed, and any 3xx status raises `APIError`. Credentials are attached only when
+the request URL has the same origin as the spec's `base_url`; a status or result URL on another host is
+fetched without auth.
+
+If the spec declares `response_code_path`, a value outside `response_code_values` raises `APIError`
+with the provider body. If a declared output resolves to an empty list, `ExtractionError` is raised with
+the endpoint, request id, and raw payload.
 
 Logs go to the `cloudrelay` logger (`cloudrelay.client`) at INFO for submission, waiting, and terminal
 states, at DEBUG for polls and requests, and at WARNING for retries. The package installs no handlers.
@@ -132,6 +139,8 @@ EndpointSpec.from_dict(data, source="<dict>")
 | `response_schema` | JSON Schema for the final payload, or `None`. |
 | `request_encoding` | `json` or `multipart`. Multipart endpoints send the payload as form fields plus one file. |
 | `file_field` | Form field name for the file, default `file`. |
+| `response_code_path` | Dot path to a provider status code, or `None`. |
+| `response_code_values` | Accepted code values, default `(200,)`. |
 | `request_validator` | Compiled `Draft202012Validator`. |
 | `response_validator` | Compiled validator, or `None`. |
 
@@ -139,7 +148,7 @@ EndpointSpec.from_dict(data, source="<dict>")
 | --- | --- |
 | `url` | `base_url` and `path` joined. |
 | `validate_request(payload)` | Returns a defaulted copy, or raises `SchemaValidationError`. Never mutates the caller's dict. |
-| `validate_response(data)` | Returns the payload, or raises `ResponseValidationError`. |
+| `validate_response(data, request_id=None)` | Returns the payload, or raises `ResponseValidationError` with the request id. |
 | `get_input_metadata()` | Maps request properties to `type`, `required`, and any of `default`, `enum`, `minimum`, `maximum`, `description`. For building UIs. |
 
 ## AuthSpec
@@ -165,7 +174,11 @@ EndpointSpec.from_dict(data, source="<dict>")
 | `completed_values` | `("COMPLETED",)` | Values that mean done. |
 | `failed_values` | `("FAILED", "CANCELLED", "ERROR")` | Values that mean failed. |
 
-`ExecutionSpec.from_dict(data, source)` builds one and validates `mode` and `response_source`.
+`ExecutionSpec.from_dict(data, source)` builds one and rejects negative or non-finite intervals, empty
+or overlapping terminal state lists, and templates that do not use exactly `{request_id}`.
+
+`EndpointSpec.from_dict` also rejects unknown keys, a missing `request_schema`, a non-https `base_url`,
+an unsupported method, and a mismatched `status_url_template` origin.
 
 ## Loading functions
 
@@ -207,8 +220,8 @@ All inherit from `CloudRelayError`.
 | `ConfigurationError` | No API key, unknown endpoint in the CLI, no status URL for a job. | |
 | `SpecError` | Endpoint file missing, malformed, duplicate name, invalid schema. | |
 | `SchemaValidationError` | Request payload fails `request_schema`. | `endpoint`, `errors` |
-| `ResponseValidationError` | Final payload fails `response_schema`. | `endpoint`, `errors`, `snippet` |
-| `ExtractionError` | An output path does not resolve. | |
+| `ResponseValidationError` | Final payload fails `response_schema`. | `endpoint`, `errors`, `snippet`, `request_id` |
+| `ExtractionError` | An output path does not resolve or resolves to an empty list. | `endpoint`, `request_id`, `raw` |
 | `APIError` | Non-retryable HTTP status, retries exhausted, failed job, unusable body. | `status`, `body`, `request_id` |
 | `QueueTimeout` | Polling exceeded `max_wait_sec`. | `request_id` |
 | `PollingCancelled` | `should_cancel` returned `True`. | `request_id` |
@@ -217,6 +230,6 @@ All inherit from `CloudRelayError`.
 
 Each output path is resolved against the final payload. Keys, indexes, and wildcards are supported:
 `video.url`, `data[0].url`, `images[*].url`, `data.response.data[*].audio_url`. Every output returns a
-list, and a missing key raises `ExtractionError`.
+list, and a missing key or an empty result raises `ExtractionError`.
 
 See [adding-endpoints.md](adding-endpoints.md) for the endpoint file format.

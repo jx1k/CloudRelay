@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from cloudrelay.endpoints import load_endpoints
+from cloudrelay.endpoints import load_endpoint, load_endpoints
 from cloudrelay.exceptions import SchemaValidationError, SpecError
 from cloudrelay.spec import EndpointSpec, apply_defaults
 
@@ -136,3 +136,48 @@ def test_load_endpoints_reads_the_shipped_specs():
         assert spec.execution.response_source == "status"
         assert spec.execution.status_url_template
         assert spec.request_schema["properties"]["model"]["const"]
+
+
+def test_seedance_2_requires_prompt():
+    spec = load_endpoint(
+        Path(__file__).resolve().parents[1]
+        / "endpoints"
+        / "kie"
+        / "models"
+        / "kie_bytedance_seedance_2.json"
+    )
+
+    with pytest.raises(SchemaValidationError) as info:
+        spec.validate_request({"input": {}})
+
+    assert any("prompt" in error for error in info.value.errors)
+
+
+def test_malformed_specs_raise_spec_error():
+    cases = [
+        [],
+        {**SPEC, "base_url": "http://api.test"},
+        {**SPEC, "request_schema": None},
+        {**SPEC, "unknown_key": True},
+        {**SPEC, "execution": {"mode": "queue", "poll_interval_sec": -1}},
+        {**SPEC, "execution": {"mode": "queue", "completed_values": "COMPLETED"}},
+        {**SPEC, "execution": {"mode": "queue", "completed_values": ["DONE"], "failed_values": ["DONE"]}},
+        {
+            **SPEC,
+            "execution": {
+                "mode": "queue",
+                "status_url_template": "https://api.test/v1/status/{wrong}",
+            },
+        },
+    ]
+
+    for data in cases:
+        with pytest.raises(SpecError):
+            EndpointSpec.from_dict(data, source="<test>")
+
+
+def test_response_code_path_is_parsed():
+    spec = make_spec(response_code_path="code")
+
+    assert spec.response_code_path == "code"
+    assert spec.response_code_values == (200,)

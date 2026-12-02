@@ -4,13 +4,49 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 from dataclasses import dataclass, field
+from string import Formatter
 from typing import Any, Iterable, Mapping
+from urllib.parse import urlsplit
 
 import jsonschema
 from jsonschema import Draft202012Validator
 
 from .exceptions import ResponseValidationError, SchemaValidationError, SpecError
+
+TOP_LEVEL_KEYS = {
+    "name",
+    "provider",
+    "base_url",
+    "path",
+    "method",
+    "auth",
+    "execution",
+    "outputs",
+    "request_schema",
+    "response_schema",
+    "request_encoding",
+    "file_field",
+    "response_code_path",
+    "response_code_values",
+}
+EXECUTION_KEYS = {
+    "mode",
+    "poll_interval_sec",
+    "max_wait_sec",
+    "status_url_path",
+    "response_url_path",
+    "status_url_template",
+    "response_source",
+    "request_id_path",
+    "status_field",
+    "completed_values",
+    "failed_values",
+}
+AUTH_KEYS = {"header", "prefix"}
+OUTPUT_KEYS = {"name", "type", "path"}
+METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 
 
 def format_errors(errors: Iterable[jsonschema.exceptions.ValidationError]) -> list[str]:
@@ -32,6 +68,13 @@ def apply_defaults(payload: Mapping[str, Any], schema: Mapping[str, Any]) -> dic
         elif "default" in prop:
             result[name] = copy.deepcopy(prop["default"])
     return result
+
+
+def origin_of(url: str) -> tuple[str, str | None, int]:
+    """Scheme, host, and explicit or default port, used to scope credentials."""
+    parts = urlsplit(url)
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    return (parts.scheme, parts.hostname, port)
 
 
 @dataclass(frozen=True)
@@ -58,6 +101,12 @@ class ExecutionSpec:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any], source: str) -> "ExecutionSpec":
+        if not isinstance(data, Mapping):
+            raise SpecError(f"{source}: execution must be an object")
+        unknown = set(data) - EXECUTION_KEYS
+        if unknown:
+            raise SpecError(f"{source}: unknown execution keys: {', '.join(sorted(unknown))}")
+
         mode = str(data.get("mode", "")).lower()
         if mode not in {"sync", "queue"}:
             raise SpecError(
@@ -69,20 +118,44 @@ class ExecutionSpec:
                 f"{source}: execution.response_source must be 'url' or 'status', "
                 f"got {data.get('response_source')!r}"
             )
+
+        poll_interval = _number(data, "poll_interval_sec", 1.5, source, minimum=0.0)
+        max_wait = _number(data, "max_wait_sec", 300.0, source, minimum=0.0)
+        if max_wait <= 0:
+            raise SpecError(f"{source}: execution.max_wait_sec must be greater than 0")
+
+        completed = _state_values(data, "completed_values", ("COMPLETED",), source)
+        failed = _state_values(data, "failed_values", ("FAILED", "CANCELLED", "ERROR"), source)
+        if not completed:
+            raise SpecError(f"{source}: execution.completed_values must not be empty")
+        if set(completed) & set(failed):
+            raise SpecError(f"{source}: completed_values and failed_values overlap")
+
+        template = data.get("status_url_template")
+        if template is not None:
+            if not isinstance(template, str) or not template:
+                raise SpecError(f"{source}: execution.status_url_template must be a string")
+            placeholders = {
+                name for _, name, _, _ in Formatter().parse(template) if name is not None
+            }
+            if placeholders != {"request_id"}:
+                raise SpecError(
+                    f"{source}: status_url_template must use exactly {{request_id}}, "
+                    f"found {sorted(placeholders)}"
+                )
+
         return cls(
             mode=mode,
-            poll_interval_sec=float(data.get("poll_interval_sec", 1.5)),
-            max_wait_sec=float(data.get("max_wait_sec", 300.0)),
-            status_url_path=str(data.get("status_url_path", "status_url")),
-            response_url_path=str(data.get("response_url_path", "response_url")),
-            status_url_template=(
-                str(data["status_url_template"]) if data.get("status_url_template") else None
-            ),
+            poll_interval_sec=poll_interval,
+            max_wait_sec=max_wait,
+            status_url_path=_path(data, "status_url_path", "status_url", source),
+            response_url_path=_path(data, "response_url_path", "response_url", source),
+            status_url_template=template,
             response_source=response_source,
-            request_id_path=str(data.get("request_id_path", "request_id")),
-            status_field=str(data.get("status_field", "status")),
-            completed_values=tuple(data.get("completed_values", ("COMPLETED",))),
-            failed_values=tuple(data.get("failed_values", ("FAILED", "CANCELLED", "ERROR"))),
+            request_id_path=_path(data, "request_id_path", "request_id", source),
+            status_field=_path(data, "status_field", "status", source),
+            completed_values=completed,
+            failed_values=failed,
         )
 
 
@@ -102,6 +175,8 @@ class EndpointSpec:
     response_schema: dict[str, Any] | None
     request_encoding: str = "json"
     file_field: str = "file"
+    response_code_path: str | None = None
+    response_code_values: tuple[Any, ...] = (200,)
     request_validator: Draft202012Validator | None = field(default=None, repr=False, compare=False)
     response_validator: Draft202012Validator | None = field(default=None, repr=False, compare=False)
 
@@ -111,8 +186,36 @@ class EndpointSpec:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any], source: str = "<dict>") -> "EndpointSpec":
-        request_schema = data.get("request_schema") or {"type": "object"}
+        if not isinstance(data, Mapping):
+            raise SpecError(f"{source}: endpoint spec must be an object")
+        unknown = set(data) - TOP_LEVEL_KEYS
+        if unknown:
+            raise SpecError(f"{source}: unknown endpoint keys: {', '.join(sorted(unknown))}")
+
+        request_schema = data.get("request_schema")
+        if not isinstance(request_schema, Mapping):
+            raise SpecError(f"{source}: 'request_schema' is required and must be an object")
         response_schema = data.get("response_schema")
+        if response_schema is not None and not isinstance(response_schema, Mapping):
+            raise SpecError(f"{source}: 'response_schema' must be an object or null")
+
+        base_url = str(_required(data, "base_url", source)).rstrip("/")
+        parts = urlsplit(base_url)
+        if parts.scheme != "https" or not parts.hostname:
+            raise SpecError(f"{source}: base_url must be an absolute https URL")
+
+        method = str(data.get("method", "POST")).upper()
+        if method not in METHODS:
+            raise SpecError(f"{source}: unsupported method {method!r}")
+
+        execution = ExecutionSpec.from_dict(data.get("execution") or {"mode": "sync"}, source)
+        if execution.status_url_template:
+            template_origin = origin_of(execution.status_url_template)
+            if template_origin != origin_of(base_url):
+                raise SpecError(
+                    f"{source}: status_url_template must use the same origin as base_url"
+                )
+
         request_encoding = str(data.get("request_encoding", "json")).lower()
         if request_encoding not in {"json", "multipart"}:
             raise SpecError(
@@ -120,18 +223,25 @@ class EndpointSpec:
                 f"got {data.get('request_encoding')!r}"
             )
         file_field = str(data.get("file_field", "file"))
-        execution = ExecutionSpec.from_dict(data.get("execution") or {"mode": "sync"}, source)
         if request_encoding == "multipart":
             if not file_field:
                 raise SpecError(f"{source}: multipart requests need a non-empty file_field")
             if execution.mode != "sync":
                 raise SpecError(f"{source}: multipart requests require execution.mode 'sync'")
+
+        code_path = data.get("response_code_path")
+        if code_path is not None and (not isinstance(code_path, str) or not code_path):
+            raise SpecError(f"{source}: 'response_code_path' must be a non-empty string or null")
+        code_values = data.get("response_code_values", (200,))
+        if not isinstance(code_values, (list, tuple)) or not code_values:
+            raise SpecError(f"{source}: 'response_code_values' must be a non-empty list")
+
         return cls(
             name=str(_required(data, "name", source)),
             provider=str(data.get("provider", "")),
-            base_url=str(_required(data, "base_url", source)).rstrip("/"),
+            base_url=base_url,
             path=str(_required(data, "path", source)),
-            method=str(data.get("method", "POST")).upper(),
+            method=method,
             auth=_auth_spec(data.get("auth"), source),
             execution=execution,
             outputs=_output_specs(data.get("outputs"), source),
@@ -139,6 +249,8 @@ class EndpointSpec:
             response_schema=response_schema,
             request_encoding=request_encoding,
             file_field=file_field,
+            response_code_path=code_path,
+            response_code_values=tuple(code_values),
             request_validator=_compile(request_schema, source, "request_schema"),
             response_validator=(
                 _compile(response_schema, source, "response_schema") if response_schema else None
@@ -153,14 +265,14 @@ class EndpointSpec:
             raise SchemaValidationError(self.name, errors)
         return document
 
-    def validate_response(self, data: Any) -> Any:
+    def validate_response(self, data: Any, request_id: str | None = None) -> Any:
         """Return the provider payload if it matches response_schema, else raise."""
         if self.response_validator is None:
             return data
         errors = format_errors(self.response_validator.iter_errors(data))
         if errors:
             snippet = json.dumps(data, ensure_ascii=False, default=str)[:1000]
-            raise ResponseValidationError(self.name, errors, snippet)
+            raise ResponseValidationError(self.name, errors, snippet, request_id)
         return data
 
     def get_input_metadata(self) -> dict[str, dict[str, Any]]:
@@ -176,6 +288,38 @@ class EndpointSpec:
         return metadata
 
 
+def _number(
+    data: Mapping[str, Any], key: str, default: float, source: str, *, minimum: float
+) -> float:
+    value = data.get(key, default)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise SpecError(f"{source}: {key} must be a number, got {value!r}")
+    number = float(value)
+    if not math.isfinite(number):
+        raise SpecError(f"{source}: {key} must be finite")
+    if number < minimum:
+        raise SpecError(f"{source}: {key} must be at least {minimum}")
+    return number
+
+
+def _state_values(
+    data: Mapping[str, Any], key: str, default: tuple[str, ...], source: str
+) -> tuple[str, ...]:
+    value = data.get(key, default)
+    if not isinstance(value, (list, tuple)):
+        raise SpecError(f"{source}: {key} must be a list of strings")
+    if not all(isinstance(item, str) and item for item in value):
+        raise SpecError(f"{source}: {key} must contain non-empty strings")
+    return tuple(value)
+
+
+def _path(data: Mapping[str, Any], key: str, default: str, source: str) -> str:
+    value = data.get(key, default)
+    if not isinstance(value, str) or not value:
+        raise SpecError(f"{source}: {key} must be a non-empty string")
+    return value
+
+
 def _required(data: Mapping[str, Any], key: str, source: str) -> Any:
     if key not in data:
         raise SpecError(f"{source}: missing required key {key!r}")
@@ -185,24 +329,34 @@ def _required(data: Mapping[str, Any], key: str, source: str) -> Any:
 def _auth_spec(data: Mapping[str, Any] | None, source: str) -> AuthSpec | None:
     if data is None:
         return None
-    return AuthSpec(
-        header=str(_required(data, "header", source)),
-        prefix=str(data.get("prefix", "")),
-    )
+    if not isinstance(data, Mapping):
+        raise SpecError(f"{source}: 'auth' must be an object")
+    unknown = set(data) - AUTH_KEYS
+    if unknown:
+        raise SpecError(f"{source}: unknown auth keys: {', '.join(sorted(unknown))}")
+    header = str(_required(data, "header", source))
+    if not header:
+        raise SpecError(f"{source}: auth.header must not be empty")
+    return AuthSpec(header=header, prefix=str(data.get("prefix", "")))
 
 
 def _output_specs(data: list[dict[str, Any]] | None, source: str) -> list[dict[str, str]]:
+    if data is not None and not isinstance(data, list):
+        raise SpecError(f"{source}: 'outputs' must be a list")
     outputs: list[dict[str, str]] = []
     for index, item in enumerate(data or []):
+        if not isinstance(item, Mapping):
+            raise SpecError(f"{source}: outputs[{index}] must be an object")
+        unknown = set(item) - OUTPUT_KEYS
+        if unknown:
+            raise SpecError(f"{source}: outputs[{index}] has unknown keys: {sorted(unknown)}")
         if "name" not in item or "path" not in item:
             raise SpecError(f"{source}: outputs[{index}] needs 'name' and 'path'")
-        outputs.append(
-            {
-                "name": str(item["name"]),
-                "type": str(item.get("type", "url")),
-                "path": str(item["path"]),
-            }
-        )
+        name = str(item["name"])
+        path = str(item["path"])
+        if not name or not path:
+            raise SpecError(f"{source}: outputs[{index}] needs non-empty 'name' and 'path'")
+        outputs.append({"name": name, "type": str(item.get("type", "url")), "path": path})
     if not outputs:
         raise SpecError(f"{source}: 'outputs' must declare at least one path")
     return outputs

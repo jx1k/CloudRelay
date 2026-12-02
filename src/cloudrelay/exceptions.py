@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 
 class CloudRelayError(Exception):
     """Base class for every error raised by CloudRelay."""
@@ -27,15 +29,35 @@ class SchemaValidationError(CloudRelayError):
 class ResponseValidationError(CloudRelayError):
     """The provider returned JSON that does not match the response schema."""
 
-    def __init__(self, endpoint: str, errors: list[str], snippet: str) -> None:
+    def __init__(
+        self,
+        endpoint: str,
+        errors: list[str],
+        snippet: str,
+        request_id: str | None = None,
+    ) -> None:
         self.endpoint = endpoint
         self.errors = errors
         self.snippet = snippet
+        self.request_id = request_id
         super().__init__(f"{endpoint}: response does not match schema: " + "; ".join(errors))
 
 
 class ExtractionError(CloudRelayError):
     """An output path cannot be resolved against the provider response."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        endpoint: str | None = None,
+        request_id: str | None = None,
+        raw: Any = None,
+    ) -> None:
+        self.endpoint = endpoint
+        self.request_id = request_id
+        self.raw = raw
+        super().__init__(f"{endpoint}: {message}" if endpoint else message)
 
 
 class APIError(CloudRelayError):

@@ -296,5 +296,6 @@
       "code",
       "data"
     ]
-  }
+  },
+  "response_code_path": "code"
 }

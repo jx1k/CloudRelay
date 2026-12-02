@@ -1,11 +1,11 @@
 from pathlib import Path
 
 import pytest
+from support import FakeSession, make_response
 
 from cloudrelay import Client
 from cloudrelay.exceptions import ConfigurationError, SpecError
 from cloudrelay.spec import EndpointSpec
-from support import FakeSession, make_response
 
 UPLOAD = {
     "name": "upload_demo",
