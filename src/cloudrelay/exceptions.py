@@ -60,6 +60,23 @@ class ExtractionError(CloudRelayError):
         super().__init__(f"{endpoint}: {message}" if endpoint else message)
 
 
+class DownloadError(CloudRelayError):
+    """A result URL could not be downloaded to a local file."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        url: str | None = None,
+        status: int | None = None,
+        path: Any = None,
+    ) -> None:
+        self.url = url
+        self.status = status
+        self.path = path
+        super().__init__(message)
+
+
 class APIError(CloudRelayError):
     """The provider rejected a request or returned an unusable response."""
 

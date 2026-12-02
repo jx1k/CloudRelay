@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from .client import Client, Job, JobStatus, Progress, call
+from .download import download
 from .endpoints import load_endpoint, load_endpoints
 from .exceptions import (
     APIError,
     CloudRelayError,
     ConfigurationError,
+    DownloadError,
     ExtractionError,
     PollingCancelled,
     QueueTimeout,
@@ -22,6 +24,7 @@ __all__ = [
     "Client",
     "CloudRelayError",
     "ConfigurationError",
+    "DownloadError",
     "EndpointSpec",
     "ExtractionError",
     "Job",
@@ -33,6 +36,7 @@ __all__ = [
     "SchemaValidationError",
     "SpecError",
     "call",
+    "download",
     "load_endpoint",
     "load_endpoints",
 ]

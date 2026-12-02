@@ -158,7 +158,24 @@ jobs, `submit` and `status` make one HTTP call each, and `result` makes the fina
 `submit` makes the POST, `status` is invalid, and `result` returns the payload already fetched by
 `submit` without another request.
 
-The client never downloads media. `outputs` holds URLs; fetching the bytes is up to you.
+The client never downloads media as part of `call()`. `outputs` holds URLs; pass one to `download()`.
+
+## Downloading results
+
+`download()` streams a result URL to a local file and returns the path:
+
+```python
+from cloudrelay import download
+
+result = client.call(spec, {"prompt": "a red fox"}, api_key=key)
+path = download(result["outputs"]["images"][0], "outputs/fox.png")
+```
+
+The body goes to a `.part` file that is renamed on success, so an interrupted run leaves no
+half-written result. No API key is sent: result URLs are public or signed by the provider. The URL must
+be https on a public host, and redirects are refused by default. Optional `max_bytes` aborts an
+oversized response, and `on_progress(downloaded, total)` drives a status bar. It does not decode or
+convert media and does not retry a partial transfer.
 
 ## Retries
 

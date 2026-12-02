@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import ipaddress
 import json
 import logging
 import random
@@ -23,6 +22,7 @@ from .exceptions import (
 )
 from .extractors import dig, extract_outputs
 from .spec import EndpointSpec, origin_of
+from .urls import forbidden_host
 
 logger = logging.getLogger(__name__)
 
@@ -44,24 +44,6 @@ def _as_spec(endpoint: EndpointSpec | Mapping[str, Any]) -> EndpointSpec:
     return EndpointSpec.from_dict(endpoint, source="<spec>")
 
 
-def _forbidden_host(host: str) -> bool:
-    host = host.lower().rstrip(".")
-    if host == "localhost" or host.endswith(".localhost"):
-        return True
-    try:
-        address = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    return (
-        address.is_private
-        or address.is_loopback
-        or address.is_link_local
-        or address.is_reserved
-        or address.is_multicast
-        or address.is_unspecified
-    )
-
-
 def _checked_provider_url(spec: EndpointSpec, url: str, request_id: str | None) -> str:
     """Reject provider-supplied URLs that could reach internal services or use plain HTTP."""
     try:
@@ -80,7 +62,7 @@ def _checked_provider_url(spec: EndpointSpec, url: str, request_id: str | None) 
             f"{spec.name}: response URL must not contain user info",
             request_id=request_id,
         )
-    if _forbidden_host(parts.hostname):
+    if forbidden_host(parts.hostname):
         raise APIError(
             f"{spec.name}: response URL host is not allowed: {parts.hostname}",
             request_id=request_id,

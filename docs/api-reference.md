@@ -4,9 +4,9 @@ Everything importable from the package:
 
 ```python
 from cloudrelay import (
-    Client, call, EndpointSpec, Job, JobStatus, Progress,
+    Client, call, download, EndpointSpec, Job, JobStatus, Progress,
     load_endpoint, load_endpoints,
-    APIError, CloudRelayError, ConfigurationError, ExtractionError,
+    APIError, CloudRelayError, ConfigurationError, DownloadError, ExtractionError,
     PollingCancelled, QueueTimeout, ResponseValidationError, SchemaValidationError, SpecError,
 )
 ```
@@ -21,6 +21,30 @@ call(endpoint, payload, api_key=None, *, file=None, should_cancel=None, on_statu
 
 One-shot call. Opens a `Client`, runs one endpoint, closes it. It takes the same call arguments as
 `Client.call` plus the client options.
+
+## download
+
+```python
+download(url, path, *, timeout=60.0, max_bytes=None, chunk_size=1048576,
+         on_progress=None, http=None, allow_redirects=False) -> Path
+```
+
+Streams a result URL to `path` and returns the path. The body is written to `<name>.part` and renamed
+on success. No API key is sent. The URL must be https and must not use localhost or a literal private,
+link-local, reserved, or unspecified address. Redirects are refused unless `allow_redirects=True`.
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `url` | `str` | Result URL from `outputs`. |
+| `path` | `str` or `Path` | Destination file. Parent directories must exist. |
+| `timeout` | `float` | Per-request timeout in seconds. |
+| `max_bytes` | `int` or `None` | Abort when the body is larger. Checked against `Content-Length` and while streaming. |
+| `chunk_size` | `int` | Read size in bytes, default 1 MiB. |
+| `on_progress` | callable `(downloaded, total)` | Called after each chunk. `total` is `None` without `Content-Length`. |
+| `http` | `requests.Session` or `None` | Inject a session for tests. Injected sessions are not closed. |
+| `allow_redirects` | `bool` | Follow redirects. Off by default, consistent with the client. |
+
+Failures raise `DownloadError` with `url`, `status`, and `path`; the partial file is removed.
 
 ## Client
 
@@ -223,6 +247,7 @@ All inherit from `CloudRelayError`.
 | `SchemaValidationError` | Request payload fails `request_schema`. | `endpoint`, `errors` |
 | `ResponseValidationError` | Final payload fails `response_schema`. | `endpoint`, `errors`, `snippet`, `request_id` |
 | `ExtractionError` | An output path does not resolve or resolves to an empty list. | `endpoint`, `request_id`, `raw` |
+| `DownloadError` | A result URL cannot be streamed to a file. | `url`, `status`, `path` |
 | `APIError` | Non-retryable HTTP status, retries exhausted, failed job, unusable body. | `status`, `body`, `request_id` |
 | `QueueTimeout` | Polling exceeded `max_wait_sec`. | `request_id` |
 | `PollingCancelled` | `should_cancel` returned `True`. | `request_id` |
