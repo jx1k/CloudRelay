@@ -180,9 +180,8 @@ convert media and does not retry a partial transfer.
 ## Retries
 
 Status and result GETs retry timeouts, connection errors, and HTTP 429, 500, 502, 503, and 504 with
-exponential backoff. A submit POST retries 429 by default, because the provider did not process it. It
-does not retry a timeout, connection error, or 5xx after the request was sent, because the job may
-already exist and be billed. Pass `retry_submit=True` to `Client` or `call()` when the provider is
+exponential backoff. A submit POST is never retried by default, including 429: any automatic retry can
+create a second paid job. Pass `retry_submit=True` to `Client` or `call()` when the provider is
 idempotent. Redirects are never followed, so credentials cannot follow a 3xx to another host. A status or
 result URL supplied by the provider must be https and must not point at localhost or a private,
 link-local, reserved, or unspecified address; otherwise `APIError` is raised before the request.

@@ -440,9 +440,7 @@ class Client:
                 ) from error
 
             if response.status_code in RETRYABLE_STATUS:
-                # 429 means the request was not processed, so it is safe even for a POST.
-                can_retry = retry or response.status_code == 429
-                if can_retry and attempt < self._max_attempts:
+                if retry and attempt < self._max_attempts:
                     delay = self._retry_delay(attempt)
                     logger.warning(
                         "%s %s returned HTTP %s; retrying in %.1fs",

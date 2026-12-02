@@ -387,7 +387,7 @@ def test_retryable_status_gives_up_after_max_attempts():
         attempts.append(request)
         return make_response(429, text="slow down")
 
-    with make_client(handler) as client:
+    with make_client(handler, retry_submit=True) as client:
         with pytest.raises(APIError) as info:
             client.call(make_spec(SYNC), {"prompt": "a cat"}, api_key="k")
 
@@ -525,7 +525,22 @@ def test_cross_origin_status_url_receives_no_auth():
     assert cross_origin == [None, None]
 
 
-def test_submit_429_is_retried_even_without_retry_submit():
+def test_submit_429_is_not_retried_by_default():
+    attempts = []
+
+    def handler(request):
+        attempts.append(request)
+        return make_response(429, text="slow down")
+
+    with make_client(handler) as client:
+        with pytest.raises(APIError) as info:
+            client.call(make_spec(SYNC), {"prompt": "a cat"}, api_key="k")
+
+    assert len(attempts) == 1
+    assert info.value.status == 429
+
+
+def test_submit_429_is_retried_when_enabled():
     attempts = []
 
     def handler(request):
@@ -536,7 +551,7 @@ def test_submit_429_is_retried_even_without_retry_submit():
             200, json_body={"images": [{"url": "https://cdn.test/ok.png"}]}
         )
 
-    with make_client(handler) as client:
+    with make_client(handler, retry_submit=True) as client:
         result = client.call(make_spec(SYNC), {"prompt": "a cat"}, api_key="k")
 
     assert len(attempts) == 2

@@ -60,7 +60,7 @@ the connection pool closes on exit.
 | `timeout` | `float` | Per-request timeout in seconds. |
 | `max_attempts` | `int` | Attempts for retryable failures: 429, 500, 502, 503, 504, timeouts, transport errors. |
 | `retry_delay` | callable attempt number to seconds | Defaults to exponential backoff with jitter, capped at 8s. |
-| `retry_submit` | `bool` | Retry POSTs after transport errors and 5xx. Off by default, because a retried submit can create a second paid job. 429 is always retried. |
+| `retry_submit` | `bool` | Retry POSTs after transport errors, 429, and 5xx. Off by default; every retry can create a second paid job. |
 | `http` | `requests.Session` or `None` | Inject a session for tests or a shared connection pool. Injected sessions are not closed. |
 
 | Method | Returns | HTTP calls |
