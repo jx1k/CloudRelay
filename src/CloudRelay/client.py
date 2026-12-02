@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import random
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,13 +12,6 @@ from typing import Any, Callable, Mapping
 from urllib.parse import quote
 
 import httpx
-from tenacity import (
-    Retrying,
-    before_sleep_log,
-    retry_if_exception,
-    stop_after_attempt,
-    wait_exponential_jitter,
-)
 
 from .exceptions import (
     APIError,
@@ -33,15 +27,9 @@ logger = logging.getLogger(__name__)
 RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
 
 
-class _RetryableStatus(Exception):
-    """Internal signal for a retryable HTTP status; becomes APIError after the last attempt."""
-
-    def __init__(self, response: httpx.Response) -> None:
-        self.response = response
-
-
-def _retryable(error: BaseException) -> bool:
-    return isinstance(error, (_RetryableStatus, httpx.TransportError))
+def _default_delay(attempt: int) -> float:
+    """Exponential backoff with jitter: attempt 1 starts at 0.5s, capped at 8s."""
+    return min(8.0, 0.5 * (2 ** (attempt - 1))) * (0.5 + random.random() / 2)
 
 
 def _snippet(text: str | None) -> str:
@@ -90,7 +78,7 @@ class SchemaAPIClient:
         *,
         timeout: float = 60.0,
         max_attempts: int = 4,
-        retry_wait: Any = None,
+        retry_delay: Callable[[int], float] | None = None,
         http: httpx.Client | None = None,
     ) -> None:
         """spec: an EndpointSpec or the raw endpoint JSON object."""
@@ -101,9 +89,7 @@ class SchemaAPIClient:
         self._http = http if http is not None else httpx.Client(timeout=timeout)
         self._owns_http = http is None
         self._max_attempts = max_attempts
-        self._retry_wait = retry_wait if retry_wait is not None else wait_exponential_jitter(
-            initial=0.5, max=8
-        )
+        self._retry_delay = retry_delay if retry_delay is not None else _default_delay
 
     def __enter__(self) -> "SchemaAPIClient":
         return self
@@ -346,37 +332,57 @@ class SchemaAPIClient:
         request_id: str | None = None,
         file_path: Path | None = None,
     ) -> httpx.Response:
-        retrying = Retrying(
-            retry=retry_if_exception(_retryable),
-            stop=stop_after_attempt(self._max_attempts),
-            wait=self._retry_wait,
-            reraise=True,
-            before_sleep=before_sleep_log(logger, logging.WARNING),
-        )
-        try:
-            return retrying(
-                self._attempt,
-                method,
-                url,
-                headers,
-                body,
-                request_id,
-                file_path,
-                self._spec.file_field,
-            )
-        except _RetryableStatus as error:
-            response = error.response
-            raise APIError(
-                f"{method} {url} returned HTTP {response.status_code} after {self._max_attempts} attempts",
-                status=response.status_code,
-                body=_snippet(response.text),
-                request_id=request_id,
-            ) from error
-        except httpx.HTTPError as error:
-            raise APIError(
-                f"{method} {url} failed after {self._max_attempts} attempts: {error}",
-                request_id=request_id,
-            ) from error
+        attempt = 0
+        while True:
+            attempt += 1
+            try:
+                response = self._attempt(
+                    method, url, headers, body, request_id, file_path, self._spec.file_field
+                )
+            except (httpx.TimeoutException, httpx.TransportError) as error:
+                if attempt >= self._max_attempts:
+                    raise APIError(
+                        f"{method} {url} failed after {self._max_attempts} attempts: {error}",
+                        request_id=request_id,
+                    ) from error
+                delay = self._retry_delay(attempt)
+                logger.warning(
+                    "%s %s failed (%s); retrying in %.1fs", method, url, error, delay
+                )
+                time.sleep(delay)
+                continue
+            except httpx.HTTPError as error:
+                raise APIError(
+                    f"{method} {url} failed: {error}", request_id=request_id
+                ) from error
+
+            if response.status_code in RETRYABLE_STATUS:
+                if attempt < self._max_attempts:
+                    delay = self._retry_delay(attempt)
+                    logger.warning(
+                        "%s %s returned HTTP %s; retrying in %.1fs",
+                        method,
+                        url,
+                        response.status_code,
+                        delay,
+                    )
+                    time.sleep(delay)
+                    continue
+                raise APIError(
+                    f"{method} {url} returned HTTP {response.status_code} after "
+                    f"{self._max_attempts} attempts",
+                    status=response.status_code,
+                    body=_snippet(response.text),
+                    request_id=request_id,
+                )
+            if response.status_code >= 400:
+                raise APIError(
+                    f"{method} {url} returned HTTP {response.status_code}",
+                    status=response.status_code,
+                    body=_snippet(response.text),
+                    request_id=request_id,
+                )
+            return response
 
     def _attempt(
         self,
@@ -390,27 +396,16 @@ class SchemaAPIClient:
     ) -> httpx.Response:
         logger.debug("%s %s", method, url)
         if file_path is None:
-            response = self._http.request(method, url, headers=dict(headers), json=body)
-        else:
-            # Reopen per attempt so a retry sends the whole file again.
-            with file_path.open("rb") as handle:
-                response = self._http.request(
-                    method,
-                    url,
-                    headers=dict(headers),
-                    data=body,
-                    files={file_field: (file_path.name, handle)},
-                )
-        if response.status_code in RETRYABLE_STATUS:
-            raise _RetryableStatus(response)
-        if response.status_code >= 400:
-            raise APIError(
-                f"{method} {url} returned HTTP {response.status_code}",
-                status=response.status_code,
-                body=_snippet(response.text),
-                request_id=request_id,
+            return self._http.request(method, url, headers=dict(headers), json=body)
+        # Reopen per attempt so a retry sends the whole file again.
+        with file_path.open("rb") as handle:
+            return self._http.request(
+                method,
+                url,
+                headers=dict(headers),
+                data=body,
+                files={file_field: (file_path.name, handle)},
             )
-        return response
 
     def _json(self, response: httpx.Response, request_id: str | None = None) -> Any:
         try:

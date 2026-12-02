@@ -2,7 +2,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-from tenacity import wait_none
 
 from CloudRelay import SchemaAPIClient
 from CloudRelay.exceptions import ConfigurationError, SpecError
@@ -42,7 +41,9 @@ def sample_file():
 
 def make_client(handler, spec):
     http = httpx.Client(transport=httpx.MockTransport(handler))
-    return SchemaAPIClient(spec, "secret", http=http, retry_wait=wait_none())
+    return SchemaAPIClient(
+        spec, "secret", http=http, retry_delay=lambda attempt: 0
+    )
 
 
 def test_multipart_call_sends_file_and_text_fields(sample_file):

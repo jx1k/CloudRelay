@@ -5,7 +5,6 @@ from pathlib import Path
 
 import httpx
 import pytest
-from tenacity import wait_none
 
 from CloudRelay.client import SchemaAPIClient
 from CloudRelay.endpoints import load_endpoint
@@ -117,7 +116,9 @@ def make_spec(data, **overrides):
 
 def make_client(handler, spec, api_key="k", **kwargs):
     http = httpx.Client(transport=httpx.MockTransport(handler))
-    return SchemaAPIClient(spec, api_key, http=http, retry_wait=wait_none(), **kwargs)
+    return SchemaAPIClient(
+        spec, api_key, http=http, retry_delay=lambda attempt: 0, **kwargs
+    )
 
 
 def submit_response(request_id="req-1"):
@@ -163,7 +164,9 @@ def test_client_accepts_raw_endpoint_json():
         return httpx.Response(200, json={"images": [{"url": "https://cdn.test/one.png"}]})
 
     http = httpx.Client(transport=httpx.MockTransport(handler))
-    with SchemaAPIClient(SYNC, "k", http=http, retry_wait=wait_none()) as client:
+    with SchemaAPIClient(
+        SYNC, "k", http=http, retry_delay=lambda attempt: 0
+    ) as client:
         result = client.call({"prompt": "a cat"})
 
     assert result["outputs"]["images"] == ["https://cdn.test/one.png"]
@@ -178,7 +181,9 @@ def test_client_calls_a_spec_loaded_from_a_file():
         return httpx.Response(200, json={"data": [{"url": "https://cdn.test/one.png"}]})
 
     http = httpx.Client(transport=httpx.MockTransport(handler))
-    with SchemaAPIClient(spec, "k", http=http, retry_wait=wait_none()) as client:
+    with SchemaAPIClient(
+        spec, "k", http=http, retry_delay=lambda attempt: 0
+    ) as client:
         result = client.call({"prompt": "a cat"})
 
     assert result["outputs"]["images"] == ["https://cdn.test/one.png"]
@@ -305,6 +310,36 @@ def test_retryable_status_gives_up_after_max_attempts():
 
     assert len(attempts) == 4
     assert info.value.status == 429
+
+
+def test_transport_error_is_retried_until_success():
+    attempts = []
+
+    def handler(request):
+        attempts.append(request)
+        if len(attempts) < 3:
+            raise httpx.ConnectError("connection refused")
+        return httpx.Response(200, json={"images": [{"url": "https://cdn.test/ok.png"}]})
+
+    with make_client(handler, make_spec(SYNC)) as client:
+        result = client.call({"prompt": "a cat"})
+
+    assert len(attempts) == 3
+    assert result["outputs"]["images"] == ["https://cdn.test/ok.png"]
+
+
+def test_transport_error_gives_up_after_max_attempts():
+    attempts = []
+
+    def handler(request):
+        attempts.append(request)
+        raise httpx.ConnectError("connection refused")
+
+    with make_client(handler, make_spec(SYNC)) as client:
+        with pytest.raises(APIError, match="failed after 4 attempts"):
+            client.call({"prompt": "a cat"})
+
+    assert len(attempts) == 4
 
 
 @pytest.mark.parametrize("status", [401, 422])

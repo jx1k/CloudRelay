@@ -14,7 +14,7 @@ from CloudRelay import (
 ## SchemaAPIClient
 
 ```python
-SchemaAPIClient(spec, api_key=None, *, timeout=60.0, max_attempts=4, retry_wait=None, http=None)
+SchemaAPIClient(spec, api_key=None, *, timeout=60.0, max_attempts=4, retry_delay=None, http=None)
 ```
 
 Executes exactly one endpoint. Use it as a context manager; the HTTP connection pool closes on exit.
@@ -25,7 +25,7 @@ Executes exactly one endpoint. Use it as a context manager; the HTTP connection 
 | `api_key` | `str` or `None` | Token for the `auth` header. Not needed for public endpoints. |
 | `timeout` | `float` | Per-request timeout in seconds. |
 | `max_attempts` | `int` | Attempts for retryable failures: 429, 500, 502, 503, 504, timeouts, transport errors. |
-| `retry_wait` | tenacity wait strategy | Defaults to exponential backoff with jitter. |
+| `retry_delay` | callable attempt number to seconds | Defaults to exponential backoff with jitter, capped at 8s. |
 | `http` | `httpx.Client` or `None` | Inject a client for tests or a shared pool. Injected clients are not closed. |
 
 | Method | Returns | HTTP calls |
